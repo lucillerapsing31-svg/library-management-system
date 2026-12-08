@@ -18,7 +18,7 @@ Open <http://localhost:3000>.
 | Student | `USR-2026-001` | `1234` |
 | Student | `JAY-001` | `1234` |
 | Student | `MEF-201-21` | `1234` |
-| Staff | `STAFF-001` | `staff123` |
+| Staff | `staff` | `staff123` |
 | Admin | `admin` | `admin123` |
 
 > These are sample credentials for testing. The login page does not display them; the role is detected automatically from the account.
