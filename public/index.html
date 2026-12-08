@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LibBorrow — Sign In</title>
+  <link href="vendor/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="login-bg">
+  <div class="login-container">
+    <div class="text-center mb-4">
+      <h1 class="brand">📚 LibBorrow</h1>
+      <p class="tagline mb-1">Connecting Knowledge, Simplifying Access</p>
+      <small class="text-white-50">Online reservations · On-site borrowing · Email reminders</small>
+    </div>
+
+    <div class="card shadow-lg">
+      <div class="card-body p-4">
+        <h5 class="fw-semibold mb-1">Sign in</h5>
+        <p class="text-muted small mb-4">Use the account provided by the library.</p>
+
+        <form id="loginForm" novalidate>
+          <div class="mb-3">
+            <label class="form-label" for="userId">User ID</label>
+            <input type="text" id="userId" class="form-control" placeholder="Enter your user ID" autocomplete="username" autofocus required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="password">Password</label>
+            <div class="input-group">
+              <input type="password" id="password" class="form-control" placeholder="Enter your password" autocomplete="current-password" required>
+              <button class="btn btn-outline-secondary" type="button" id="togglePassword" aria-label="Show password">Show</button>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary w-100 py-2" id="loginBtn">Sign In</button>
+        </form>
+
+        <div class="alert alert-info small mt-4 mb-0">
+          <strong>Students:</strong> you no longer borrow online. Reserve a book in the catalog and pick it up at the Circulation Desk.
+        </div>
+      </div>
+    </div>
+
+    <div class="card shadow-sm mt-3">
+      <div class="card-body py-3">
+        <button class="btn btn-link p-0 text-decoration-none" type="button" data-bs-toggle="collapse" data-bs-target="#trackBox" aria-expanded="false" aria-controls="trackBox">
+          🔎 Track a reservation without signing in
+        </button>
+        <div class="collapse mt-2" id="trackBox">
+          <div class="input-group">
+            <input type="text" id="trackCode" class="form-control" placeholder="Reservation code or Student ID">
+            <button class="btn btn-outline-primary" type="button" onclick="trackReservation()">Track</button>
+          </div>
+          <div id="trackResult" class="mt-2 small"></div>
+        </div>
+      </div>
+    </div>
+
+    <p class="text-center text-white-50 small mt-3 mb-0">Need an account or forgot your password? Please contact the librarian.</p>
+  </div>
+
+  <script src="vendor/bootstrap.bundle.min.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    const passwordInput = document.getElementById('password');
+    document.getElementById('togglePassword').addEventListener('click', function () {
+      const show = passwordInput.type === 'password';
+      passwordInput.type = show ? 'text' : 'password';
+      this.textContent = show ? 'Hide' : 'Show';
+      this.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    });
+
+    document.getElementById('loginForm').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const userId = document.getElementById('userId').value.trim();
+      const password = passwordInput.value;
+      const btn = document.getElementById('loginBtn');
+
+      if (!userId || !password) {
+        toast('Please enter your user ID and password.', 'warning');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Signing in…';
+      try {
+        const result = await api('/auth/login', { method: 'POST', body: { userId, password } });
+        const user = result.data;
+        const role = user.role === 'user' ? 'student' : (user.role || 'student');
+        Store.set(user.userId, role, user.name || user.userId);
+        if (role === 'admin') window.location.href = 'admin.html';
+        else if (role === 'staff') window.location.href = 'staff.html';
+        else window.location.href = 'dashboard.html';
+      } catch (err) {
+        toast(err.message, 'danger');
+        btn.disabled = false;
+        btn.textContent = 'Sign In';
+      }
+    });
+
+    async function trackReservation() {
+      const code = document.getElementById('trackCode').value.trim();
+      const box = document.getElementById('trackResult');
+      if (!code) return toast('Enter a reservation code or student ID.', 'warning');
+      box.innerHTML = '<span class="text-muted">Searching…</span>';
+      try {
+        const result = await api(`/reservations/track/${encodeURIComponent(code)}`);
+        box.innerHTML = result.data.map(r => `
+          <div class="border rounded p-2 mb-2 bg-white">
+            <div class="d-flex justify-content-between">
+              <strong>${esc(r.code)}</strong>${statusBadge(r.status)}
+            </div>
+            <div>${esc(r.title)}</div>
+            <div class="text-muted">${esc(r.userId)} · Reserved ${fmtDate(r.createdAt)}${r.queuePosition ? ` · Queue #${r.queuePosition}` : ''}</div>
+          </div>`).join('');
+      } catch (err) {
+        box.innerHTML = `<span class="text-danger">${esc(err.message)}</span>`;
+      }
+    }
+  </script>
+</body>
+</html>

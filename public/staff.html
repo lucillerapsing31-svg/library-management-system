@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LibBorrow — Circulation Desk</title>
+  <link href="vendor/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="navHost"></div>
+
+  <div class="container-fluid px-4 py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+      <div>
+        <h2 class="mb-1">🔧 Circulation Desk</h2>
+        <p class="text-muted mb-0">Online reservations, walk-in checkouts, returns, fines, and email reminders.</p>
+      </div>
+      <button class="btn btn-outline-primary" type="button" onclick="runScan()">✉️ Run notification scan</button>
+    </div>
+
+    <div class="row g-3 mb-4">
+      <div class="col-6 col-lg-2">
+        <div class="card stat-card p-3"><div class="stat-label">Active Loans</div><div class="stat-value text-primary" id="statActive">0</div></div>
+      </div>
+      <div class="col-6 col-lg-2">
+        <div class="card stat-card border-danger p-3"><div class="stat-label">Overdue</div><div class="stat-value text-danger" id="statOverdue">0</div></div>
+      </div>
+      <div class="col-6 col-lg-2">
+        <div class="card stat-card border-warning p-3"><div class="stat-label">Due Today</div><div class="stat-value text-warning" id="statDueToday">0</div></div>
+      </div>
+      <div class="col-6 col-lg-2">
+        <div class="card stat-card border-info p-3"><div class="stat-label">Reservations</div><div class="stat-value text-info" id="statReservations">0</div></div>
+      </div>
+      <div class="col-6 col-lg-2">
+        <div class="card stat-card border-danger p-3"><div class="stat-label">Pending Fines</div><div class="stat-value text-danger" id="statFines">₱0.00</div></div>
+      </div>
+      <div class="col-6 col-lg-2">
+        <div class="card stat-card border-success p-3"><div class="stat-label">Emails Sent</div><div class="stat-value text-success" id="statEmails">0</div></div>
+      </div>
+    </div>
+
+    <ul class="nav nav-tabs mb-3" role="tablist">
+      <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#reservationsTab" type="button">📌 Reservations</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#checkoutTab" type="button">📤 Walk-in Checkout</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#loansTab" type="button">📖 Active Loans</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#finesTab" type="button">💰 Fines</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#emailTab" type="button">✉️ Emails & Notifications</button></li>
+    </ul>
+
+    <div class="tab-content">
+      <!-- Reservations -->
+      <div class="tab-pane fade show active" id="reservationsTab">
+        <div class="card mb-3">
+          <div class="card-header">📌 Reserve at the desk (on-site)</div>
+          <div class="card-body">
+            <div class="row g-2 align-items-end">
+              <div class="col-md-3">
+                <label class="form-label small mb-1">Student / User ID <span class="text-danger">*</span></label>
+                <input type="text" id="onsiteUserId" class="form-control form-control-sm" placeholder="e.g. USR-2026-001">
+              </div>
+              <div class="col-md-3">
+                <label class="form-label small mb-1">Student name <span class="text-muted">(optional)</span></label>
+                <input type="text" id="onsiteName" class="form-control form-control-sm" placeholder="Full name">
+              </div>
+              <div class="col-md-3">
+                <label class="form-label small mb-1">Email <span class="text-muted">(optional)</span></label>
+                <input type="email" id="onsiteEmail" class="form-control form-control-sm" placeholder="student@email.com">
+              </div>
+              <div class="col-md-3">
+                <label class="form-label small mb-1">Book ID <span class="text-danger">*</span></label>
+                <input type="text" id="onsiteBookId" class="form-control form-control-sm" placeholder="Scan or type Book ID" list="bookIdList">
+              </div>
+            </div>
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+              <p class="text-muted small mb-0">Use this for walk-in students who want a book that is currently unavailable. They will be queued and emailed when it is ready. New accounts get the default password <code>1234</code>.</p>
+              <button class="btn btn-sm btn-primary" type="button" onclick="createOnsiteReservation()">Create on-site reservation</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span>Reservation tracking — online & on-site</span>
+            <div class="d-flex flex-wrap gap-2 no-print">
+              <input type="text" id="resQ" class="form-control form-control-sm" style="width:230px" placeholder="Search code, user, or title…">
+              <select id="resStatus" class="form-select form-select-sm" style="width:160px">
+                <option value="">All statuses</option>
+                <option value="PENDING">Pending</option>
+                <option value="READY">Ready for pickup</option>
+                <option value="FULFILLED">Fulfilled</option>
+                <option value="CANCELLED">Cancelled</option>
+                <option value="DECLINED">Declined</option>
+                <option value="EXPIRED">Expired</option>
+              </select>
+              <button class="btn btn-sm btn-primary" type="button" onclick="loadReservations()">Search</button>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="table mb-0">
+              <thead>
+                <tr><th>Code</th><th>Student</th><th>Book</th><th>Mode</th><th>Reserved</th><th>Status</th><th>Queue</th><th class="text-end">Actions</th></tr>
+              </thead>
+              <tbody id="reservationsBody">
+                <tr><td colspan="8" class="text-center text-muted py-4">Loading…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <p class="text-muted small mt-2">“Mark ready” sends an email and in-app notification. “Check out” converts the reservation into an active loan.</p>
+      </div>
+
+      <!-- Walk-in checkout -->
+      <div class="tab-pane fade" id="checkoutTab">
+        <div class="row g-4">
+          <div class="col-lg-5">
+            <div class="card">
+              <div class="card-header">📤 Check out a book (on-site / local)</div>
+              <div class="card-body">
+                <div class="mb-3">
+                  <label class="form-label">Student / User ID <span class="text-danger">*</span></label>
+                  <input type="text" id="checkoutUserId" class="form-control" placeholder="e.g. USR-2026-001">
+                </div>
+                <div class="mb-3">
+                  <label class="form-label">Book ID <span class="text-danger">*</span></label>
+                  <input type="text" id="checkoutBookId" class="form-control" placeholder="Scan or type Book ID" list="bookIdList">
+                  <datalist id="bookIdList"></datalist>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label">Due Date <span class="text-danger">*</span></label>
+                  <input type="date" id="checkoutDueDate" class="form-control">
+                </div>
+                <button class="btn btn-success w-100" type="button" onclick="processCheckout()">Check Out</button>
+                <p class="text-muted small mt-2 mb-0">Students cannot borrow online — this desk is the only checkout point. An email receipt is sent automatically.</p>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-7">
+            <div class="card">
+              <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Available books</span>
+                <input type="text" id="availQ" class="form-control form-control-sm" style="width:220px" placeholder="Filter title or Book ID…">
+              </div>
+              <div class="table-responsive" style="max-height:430px;overflow:auto">
+                <table class="table table-sm mb-0">
+                  <thead><tr><th>Title</th><th>Book ID</th><th>Available</th></tr></thead>
+                  <tbody id="availableBooksBody"><tr><td colspan="3" class="text-center text-muted py-4">Loading…</td></tr></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Active loans -->
+      <div class="tab-pane fade" id="loansTab">
+        <div class="card">
+          <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span>Active loans</span>
+            <div class="d-flex flex-wrap gap-2 no-print">
+              <input type="text" id="loanQ" class="form-control form-control-sm" style="width:230px" placeholder="Search user, title, or Book ID…">
+              <select id="loanStatus" class="form-select form-select-sm" style="width:150px">
+                <option value="ACTIVE">Active</option>
+                <option value="OVERDUE">Overdue</option>
+                <option value="DUE_SOON">Due soon</option>
+                <option value="RETURNED">Returned</option>
+              </select>
+              <button class="btn btn-sm btn-primary" type="button" onclick="loadLoans()">Search</button>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="table mb-0">
+              <thead>
+                <tr><th>Student</th><th>Book</th><th>Borrowed</th><th>Due</th><th>Status</th><th>Fine</th><th class="text-end">Actions</th></tr>
+              </thead>
+              <tbody id="loansBody"><tr><td colspan="7" class="text-center text-muted py-4">Loading…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Fines -->
+      <div class="tab-pane fade" id="finesTab">
+        <div class="card">
+          <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span>Fines & payments</span>
+            <div class="d-flex flex-wrap gap-2 no-print">
+              <input type="text" id="fineQ" class="form-control form-control-sm" style="width:230px" placeholder="Search user or title…">
+              <select id="fineStatus" class="form-select form-select-sm" style="width:150px">
+                <option value="unpaid">Unpaid</option>
+                <option value="paid">Paid</option>
+                <option value="">All</option>
+              </select>
+              <button class="btn btn-sm btn-primary" type="button" onclick="loadFines()">Search</button>
+            </div>
+          </div>
+          <div class="card-body py-2 border-bottom d-flex flex-wrap gap-4">
+            <div><span class="text-muted small">Pending</span><div class="fw-bold text-danger" id="finePending">₱0.00</div></div>
+            <div><span class="text-muted small">Collected (all time)</span><div class="fw-bold text-success" id="fineCollected">₱0.00</div></div>
+            <div><span class="text-muted small">Unpaid records</span><div class="fw-bold" id="fineCount">0</div></div>
+          </div>
+          <div class="table-responsive">
+            <table class="table mb-0">
+              <thead><tr><th>Student</th><th>Book</th><th>Status</th><th>Days Overdue</th><th>Fine</th><th>Paid</th><th>Balance</th><th class="text-end">Action</th></tr></thead>
+              <tbody id="finesBody"><tr><td colspan="8" class="text-center text-muted py-4">Loading…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Emails -->
+      <div class="tab-pane fade" id="emailTab">
+        <div class="row g-4">
+          <div class="col-lg-4">
+            <div class="card mb-4">
+              <div class="card-header">Send a notification</div>
+              <div class="card-body">
+                <div class="mb-2">
+                  <label class="form-label">User ID <span class="text-danger">*</span></label>
+                  <input type="text" id="notifyUserId" class="form-control" placeholder="e.g. USR-2026-001">
+                </div>
+                <div class="mb-2">
+                  <label class="form-label">Title <span class="text-danger">*</span></label>
+                  <input type="text" id="notifyTitle" class="form-control" placeholder="e.g. Book ready for pickup">
+                </div>
+                <div class="mb-3">
+                  <label class="form-label">Message <span class="text-danger">*</span></label>
+                  <textarea id="notifyMessage" class="form-control" rows="4" placeholder="Type your message…"></textarea>
+                </div>
+                <button class="btn btn-primary w-100" type="button" onclick="sendNotification()">Send notification & email</button>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-header">Automatic reminders</div>
+              <div class="card-body">
+                <p class="small text-muted">The system scans hourly and sends email + in-app notifications for:</p>
+                <ul class="small text-muted mb-3">
+                  <li>Books due in 3 days</li>
+                  <li>Books due today</li>
+                  <li>Overdue books with the current fine</li>
+                  <li>Reservations that are ready or expired</li>
+                </ul>
+                <button class="btn btn-outline-primary w-100" type="button" onclick="runScan()">Run scan now</button>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-8">
+            <div class="card">
+              <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Email outbox</span>
+                <button class="btn btn-sm btn-outline-secondary" type="button" onclick="loadEmails()">Refresh</button>
+              </div>
+              <div class="table-responsive" style="max-height:620px;overflow:auto">
+                <table class="table table-sm mb-0">
+                  <thead><tr><th>Sent</th><th>To</th><th>Subject</th><th>Transport</th></tr></thead>
+                  <tbody id="emailsBody"><tr><td colspan="4" class="text-center text-muted py-4">Loading…</td></tr></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fulfill reservation modal -->
+  <div class="modal fade" id="fulfillModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title">Check out reservation</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <h6 id="fulfillTitle">—</h6>
+          <p class="text-muted small" id="fulfillMeta">—</p>
+          <label class="form-label">Due Date</label>
+          <input type="date" id="fulfillDueDate" class="form-control">
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button class="btn btn-success" id="confirmFulfillBtn" type="button">Check Out</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Due date modal -->
+  <div class="modal fade" id="dueModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title">Change due date</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <h6 id="dueTitle">—</h6>
+          <label class="form-label">New Due Date</label>
+          <input type="date" id="newDueDate" class="form-control">
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button class="btn btn-primary" id="confirmDueBtn" type="button">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Payment modal -->
+  <div class="modal fade" id="payModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title">Record fine payment</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <h6 id="payTitle">—</h6>
+          <p class="text-muted small mb-2" id="payMeta">—</p>
+          <label class="form-label">Amount (₱)</label>
+          <input type="number" id="payAmount" class="form-control" min="0" step="0.01">
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button class="btn btn-success" id="confirmPayBtn" type="button">Record Payment</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="vendor/bootstrap.bundle.min.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    let fulfillModal, dueModal, payModal;
+    let reservationCache = {};
+    let loanCache = {};
+    let fineCache = {};
+
+    async function initStaff() {
+      fulfillModal = new bootstrap.Modal(document.getElementById('fulfillModal'));
+      dueModal = new bootstrap.Modal(document.getElementById('dueModal'));
+      payModal = new bootstrap.Modal(document.getElementById('payModal'));
+      const due = new Date();
+      due.setDate(due.getDate() + 14);
+      document.getElementById('checkoutDueDate').value = due.toISOString().slice(0, 10);
+      document.getElementById('fulfillDueDate').value = due.toISOString().slice(0, 10);
+
+      document.getElementById('confirmFulfillBtn').addEventListener('click', confirmFulfill);
+      document.getElementById('confirmDueBtn').addEventListener('click', confirmDue);
+      document.getElementById('confirmPayBtn').addEventListener('click', confirmPay);
+      document.getElementById('availQ').addEventListener('input', debounce(loadAvailableBooks, 250));
+      document.getElementById('resQ').addEventListener('keypress', e => { if (e.key === 'Enter') loadReservations(); });
+      document.getElementById('loanQ').addEventListener('keypress', e => { if (e.key === 'Enter') loadLoans(); });
+      document.getElementById('fineQ').addEventListener('keypress', e => { if (e.key === 'Enter') loadFines(); });
+
+      await Promise.all([loadStats(), loadReservations(), loadAvailableBooks(), loadLoans(), loadFines(), loadEmails()]);
+    }
+
+    async function loadStats() {
+      try {
+        const { data } = await api('/stats');
+        setText('statActive', data.activeLoans);
+        setText('statOverdue', data.overdueLoans);
+        setText('statDueToday', data.dueToday);
+        setText('statReservations', data.pendingReservations + data.readyReservations);
+        setText('statFines', money(data.outstandingFines));
+        setText('statEmails', data.emailsSent);
+      } catch (err) { /* non-critical */ }
+    }
+
+    /* ---------- Reservations ---------- */
+    async function loadReservations() {
+      const params = new URLSearchParams();
+      const status = document.getElementById('resStatus').value;
+      const q = document.getElementById('resQ').value.trim();
+      if (status) params.set('status', status);
+      if (q) params.set('q', q);
+      const tbody = document.getElementById('reservationsBody');
+      tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">Loading…</td></tr>';
+      try {
+        const result = await api(`/reservations?${params.toString()}`);
+        reservationCache = {};
+        result.data.forEach(r => { reservationCache[r.id] = r; });
+        if (!result.data.length) {
+          tbody.innerHTML = '<tr><td colspan="8" class="empty-state"><span class="empty-icon">📌</span>No reservations found.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = result.data.map(r => {
+          const actions = [];
+          const hasCopy = Number(r.availableCopies) > 0;
+          if (r.status === 'PENDING') {
+            actions.push(`<button class="btn btn-sm btn-info text-dark" onclick="markReady('${esc(r.id)}')">Mark ready</button>`);
+            if (hasCopy) actions.push(`<button class="btn btn-sm btn-success" onclick="openFulfill('${esc(r.id)}')">Check out</button>`);
+            else actions.push('<span class="small text-muted">Waiting for copy</span>');
+            actions.push(`<button class="btn btn-sm btn-outline-danger" onclick="setReservationStatus('${esc(r.id)}','DECLINED')">Decline</button>`);
+          } else if (r.status === 'READY') {
+            if (hasCopy) actions.push(`<button class="btn btn-sm btn-success" onclick="openFulfill('${esc(r.id)}')">Check out</button>`);
+            else actions.push('<span class="small text-muted">Waiting for copy</span>');
+            actions.push(`<button class="btn btn-sm btn-outline-danger" onclick="setReservationStatus('${esc(r.id)}','CANCELLED')">Cancel</button>`);
+          }
+          return `<tr>
+            <td><code>${esc(r.code)}</code></td>
+            <td>${esc(r.userId)}<div class="small text-muted">${esc(r.userName || '')}</div></td>
+            <td><strong>${esc(r.title)}</strong><div class="small text-muted"><code>${esc(r.bookId)}</code></div></td>
+            <td><span class="badge bg-light text-dark border">${r.mode === 'local' ? 'On-site' : 'Online'}</span></td>
+            <td>${fmtDateTime(r.createdAt)}</td>
+            <td>${reservationBadge(r)}</td>
+            <td>${r.queuePosition ? '#' + r.queuePosition : '—'}</td>
+            <td class="text-end sticky-actions">${actions.join(' ') || '<span class="text-muted small">—</span>'}</td>
+          </tr>`;
+        }).join('');
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="8" class="text-center text-danger py-4">${esc(err.message)}</td></tr>`;
+      }
+    }
+
+    async function createOnsiteReservation() {
+      const userId = document.getElementById('onsiteUserId').value.trim();
+      const name = document.getElementById('onsiteName').value.trim();
+      const email = document.getElementById('onsiteEmail').value.trim();
+      const bookId = document.getElementById('onsiteBookId').value.trim();
+      if (!userId || !bookId) return toast('Enter the Student ID and Book ID.', 'warning');
+      try {
+        const result = await api('/reservations', {
+          method: 'POST',
+          body: { userId, bookId, name, email, mode: 'local' }
+        });
+        toast(result.message);
+        document.getElementById('onsiteBookId').value = '';
+        await Promise.all([loadReservations(), loadStats(), loadEmails()]);
+      } catch (err) {
+        toast(err.message, 'danger');
+      }
+    }
+
+    async function setReservationStatus(id, status) {
+      if (!confirm(`Mark this reservation as ${status}?`)) return;
+      try {
+        const result = await api(`/reservations/${id}/status`, { method: 'PUT', body: { status } });
+        toast(result.message);
+        await Promise.all([loadReservations(), loadStats(), loadEmails()]);
+      } catch (err) {
+        toast(err.message, 'danger');
+      }
+    }
+
+    function markReady(id) {
+      if (!confirm('Mark this reservation ready for pickup? The student will be emailed immediately.')) return;
+      setReservationStatus(id, 'READY');
+    }
+
+    function openFulfill(id) {
+      const r = reservationCache[id];
+      if (!r) return;
+      setText('fulfillTitle', r.title);
+      setText('fulfillMeta', `${r.userId} · ${r.userName || ''} · Reservation ${r.code}`);
+      document.getElementById('confirmFulfillBtn').dataset.id = id;
+      fulfillModal.show();
+    }
+
+    async function confirmFulfill() {
+      const id = document.getElementById('confirmFulfillBtn').dataset.id;
+      const dueDate = document.getElementById('fulfillDueDate').value;
+      try {
+        const result = await api(`/reservations/${id}/fulfill`, {
+          method: 'POST',
+          body: { dueDate: dueDate ? new Date(dueDate + 'T00:00:00').toISOString() : undefined }
+        });
+        fulfillModal.hide();
+        toast(result.message);
+        await Promise.all([loadReservations(), loadLoans(), loadAvailableBooks(), loadStats(), loadEmails()]);
+      } catch (err) {
+        toast(err.message, 'danger');
+      }
+    }
+
+    /* ---------- Available books / checkout ---------- */
+    async function loadAvailableBooks() {
+      const q = document.getElementById('availQ').value.trim();
+      const tbody = document.getElementById('availableBooksBody');
+      try {
+        const result = await api(`/books?${q ? 'q=' + encodeURIComponent(q) : ''}`);
+        const available = result.data.filter(b => b.availableCopies > 0);
+        const datalist = document.getElementById('bookIdList');
+        datalist.innerHTML = result.data.map(b => `<option value="${esc(b.bookId)}">${esc(b.title)}</option>`).join('');
+        if (!available.length) {
+          tbody.innerHTML = '<tr><td colspan="3" class="empty-state"><span class="empty-icon">📚</span>No available books match.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = available.map(b => `
+          <tr>
+            <td><strong>${esc(b.title)}</strong><div class="small text-muted">${esc(b.author)} · ${esc(b.category || 'General')}</div></td>
+            <td><code>${esc(b.bookId)}</code></td>
+            <td><span class="badge bg-success">${b.availableCopies} / ${b.copies}</span></td>
+          </tr>`).join('');
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="3" class="text-center text-danger py-4">${esc(err.message)}</td></tr>`;
+      }
+    }
+
+    async function processCheckout() {
+      const userId = document.getElementById('checkoutUserId').value.trim();
+      const bookId = document.getElementById('checkoutBookId').value.trim();
+      const dueDate = document.getElementById('checkoutDueDate').value;
+      if (!userId || !bookId || !dueDate) return toast('Fill in User ID, Book ID, and due date.', 'warning');
+      try {
+        const result = await api('/loans', {
+          method: 'POST',
+          body: { userId, bookId, dueDate: new Date(dueDate + 'T00:00:00').toISOString(), mode: 'local' }
+        });
+        toast(result.message);
+        document.getElementById('checkoutBookId').value = '';
+        await Promise.all([loadLoans(), loadAvailableBooks(), loadStats(), loadEmails()]);
+      } catch (err) {
+        toast(err.message, 'danger');
+      }
+    }
+
+    /* ---------- Loans ---------- */
+    async function loadLoans() {
+      const params = new URLSearchParams();
+      const status = document.getElementById('loanStatus').value;
+      const q = document.getElementById('loanQ').value.trim();
+      if (status) params.set('status', status);
+      if (q) params.set('q', q);
+      const tbody = document.getElementById('loansBody');
+      tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">Loading…</td></tr>';
+      try {
+        const result = await api(`/loans?${params.toString()}`);
+        loanCache = {};
+        result.data.forEach(l => { loanCache[l.loanId] = l; });
+        if (!result.data.length) {
+          tbody.innerHTML = '<tr><td colspan="7" class="empty-state"><span class="empty-icon">📖</span>No loans found.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = result.data.map(l => {
+          const actions = l.status === 'ACTIVE'
+            ? `<button class="btn btn-sm btn-outline-primary" onclick="openDue('${esc(l.loanId)}')">Due date</button>
+               <button class="btn btn-sm btn-outline-secondary" onclick="renewLoan('${esc(l.loanId)}')">Renew</button>
+               <button class="btn btn-sm btn-success" onclick="returnLoan('${esc(l.loanId)}')">Return</button>`
+            : '<span class="text-muted small">Closed</span>';
+          return `<tr>
+            <td>${esc(l.userId)}</td>
+            <td><strong>${esc(l.title)}</strong><div class="small text-muted"><code>${esc(l.bookId)}</code> · ${l.mode === 'online' ? 'Reservation' : 'Walk-in'}</div></td>
+            <td>${fmtDate(l.borrowedAt)}</td>
+            <td>${fmtDate(l.dueDate)}</td>
+            <td>${loanBadge(l)}</td>
+            <td class="${l.outstandingFine > 0 ? 'text-danger fw-semibold' : ''}">${money(l.outstandingFine)}</td>
+            <td class="text-end sticky-actions">${actions}</td>
+          </tr>`;
+        }).join('');
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="7" class="text-center text-danger py-4">${esc(err.message)}</td></tr>`;
+      }
+    }
+
+    function openDue(loanId) {
+      const loan = loanCache[loanId];
+      if (!loan) return;
+      setText('dueTitle', loan.title);
+      document.getElementById('newDueDate').value = loan.dueDate ? loan.dueDate.slice(0, 10) : '';
+      document.getElementById('confirmDueBtn').dataset.id = loanId;
+      dueModal.show();
+    }
+
+    async function confirmDue() {
+      const loanId = document.getElementById('confirmDueBtn').dataset.id;
+      const dueDate = document.getElementById('newDueDate').value;
+      if (!dueDate) return toast('Choose a due date.', 'warning');
+      try {
+        const result = await api(`/loans/${loanId}/update-due`, {
+          method: 'PUT',
+          body: { dueDate: new Date(dueDate + 'T00:00:00').toISOString() }
+        });
+        dueModal.hide();
+        toast(result.message);
+        await Promise.all([loadLoans(), loadStats(), loadEmails()]);
+      } catch (err) {
+        toast(err.message, 'danger');
+      }
+    }
+
+    async function renewLoan(loanId) {
+      if (!confirm('Renew this loan for another full loan period?')) return;
+      try {
+        const result = await api(`/loans/${loanId}/renew`, { method: 'PUT' });
+        toast(result.message);
+        await Promise.all([loadLoans(), loadStats(), loadEmails()]);
+      } catch (err) {
+        toast(err.message, 'danger');
+      }
+    }
+
+    async function returnLoan(loanId) {
+      if (!confirm('Mark this book as returned and compute the fine?')) return;
+      try {
+        const result = await api(`/loans/${loanId}/return`, { method: 'PUT' });
+        toast(result.message);
+        await Promise.all([loadLoans(), loadFines(), loadAvailableBooks(), loadStats(), loadEmails()]);
+      } catch (err) {
+        toast(err.message, 'danger');
+      }
+    }
+
+    /* ---------- Fines ---------- */
+    async function loadFines() {
+      const params = new URLSearchParams();
+      const status = document.getElementById('fineStatus').value;
+      const q = document.getElementById('fineQ').value.trim();
+      if (status) params.set('status', status);
+      if (q) params.set('q', q);
+      const tbody = document.getElementById('finesBody');
+      tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">Loading…</td></tr>';
+      try {
+        const result = await api(`/fines?${params.toString()}`);
+        fineCache = {};
+        result.data.forEach(l => { fineCache[l.loanId] = l; });
+        setText('finePending', money(result.summary.pending));
+        setText('fineCollected', money(result.summary.collected));
+        setText('fineCount', result.summary.unpaidCount);
+        if (!result.data.length) {
+          tbody.innerHTML = '<tr><td colspan="8" class="empty-state"><span class="empty-icon">💰</span>No fine records found.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = result.data.map(l => {
+          const action = l.outstandingFine > 0
+            ? `<button class="btn btn-sm btn-success" onclick="openPay('${esc(l.loanId)}')">Record payment</button>`
+            : '<span class="badge bg-success">Paid</span>';
+          return `<tr>
+            <td>${esc(l.userId)}<div class="small text-muted">${esc(l.userName || '')}</div></td>
+            <td>${esc(l.title)}</td>
+            <td>${loanBadge(l)}</td>
+            <td>${l.daysOverdue || 0}</td>
+            <td>${money(l.fine || l.currentFine)}</td>
+            <td>${money(l.finePaid)}</td>
+            <td class="${l.outstandingFine > 0 ? 'text-danger fw-semibold' : 'text-success'}">${money(l.outstandingFine)}</td>
+            <td class="text-end sticky-actions">${action}</td>
+          </tr>`;
+        }).join('');
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="8" class="text-center text-danger py-4">${esc(err.message)}</td></tr>`;
+      }
+    }
+
+    function openPay(loanId) {
+      const loan = fineCache[loanId];
+      if (!loan) return;
+      setText('payTitle', loan.title);
+      setText('payMeta', `${loan.userId} · ${loan.userName || ''} · Balance ${money(loan.outstandingFine)}`);
+      document.getElementById('payAmount').value = loan.outstandingFine.toFixed(2);
+      document.getElementById('confirmPayBtn').dataset.id = loanId;
+      payModal.show();
+    }
+
+    async function confirmPay() {
+      const loanId = document.getElementById('confirmPayBtn').dataset.id;
+      const amount = Number(document.getElementById('payAmount').value);
+      if (!(amount > 0)) return toast('Enter a valid payment amount.', 'warning');
+      try {
+        const result = await api(`/fines/${loanId}/pay`, { method: 'PUT', body: { amount } });
+        payModal.hide();
+        toast(result.message);
+        await Promise.all([loadFines(), loadLoans(), loadStats(), loadEmails()]);
+      } catch (err) {
+        toast(err.message, 'danger');
+      }
+    }
+
+    /* ---------- Notifications & emails ---------- */
+    async function runScan() {
+      try {
+        const result = await api('/notifications/scan', { method: 'POST' });
+        toast(result.message);
+        await Promise.all([loadEmails(), loadStats()]);
+      } catch (err) {
+        toast(err.message, 'danger');
+      }
+    }
+
+    async function sendNotification() {
+      const userId = document.getElementById('notifyUserId').value.trim();
+      const title = document.getElementById('notifyTitle').value.trim();
+      const message = document.getElementById('notifyMessage').value.trim();
+      if (!userId || !title || !message) return toast('Fill in User ID, title, and message.', 'warning');
+      try {
+        const result = await api('/notifications/send', { method: 'POST', body: { userId, title, message } });
+        toast(result.message);
+        document.getElementById('notifyTitle').value = '';
+        document.getElementById('notifyMessage').value = '';
+        await loadEmails();
+      } catch (err) {
+        toast(err.message, 'danger');
+      }
+    }
+
+    async function loadEmails() {
+      const tbody = document.getElementById('emailsBody');
+      try {
+        const result = await api('/emails?limit=50');
+        if (!result.data.length) {
+          tbody.innerHTML = '<tr><td colspan="4" class="empty-state"><span class="empty-icon">✉️</span>No emails yet. Run the notification scan or send one.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = result.data.map(m => `
+          <tr>
+            <td class="text-nowrap">${fmtDateTime(m.sentAt || m.createdAt)}</td>
+            <td>${esc(m.to)}</td>
+            <td>${esc(m.subject)}<div class="small text-muted">${esc((m.text || '').slice(0, 90))}${(m.text || '').length > 90 ? '…' : ''}</div></td>
+            <td><span class="badge ${m.transport === 'smtp' ? 'bg-success' : 'bg-secondary'}">${esc(m.transport)}</span></td>
+          </tr>`).join('');
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="4" class="text-center text-danger py-4">${esc(err.message)}</td></tr>`;
+      }
+    }
+
+    if (requireLogin(['staff', 'admin'])) {
+      document.getElementById('navHost').innerHTML = staffNavbar('desk');
+      initStaff();
+    }
+  </script>
+</body>
+</html>

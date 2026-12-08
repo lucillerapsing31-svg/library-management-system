@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LibBorrow — Catalog</title>
+  <link href="vendor/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="navHost"></div>
+
+  <div class="container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+      <div>
+        <h2 class="mb-1">📚 Book Catalog</h2>
+        <p class="text-muted mb-0" id="catalogHint">Search the collection and reserve a book for pickup.</p>
+      </div>
+      <span class="badge bg-primary" id="resultCount">0 books</span>
+    </div>
+
+    <div class="card mb-4">
+      <div class="card-body">
+        <div class="row g-2 align-items-end search-bar">
+          <div class="col-lg-4">
+            <label class="form-label small text-muted mb-1">Search</label>
+            <input type="text" id="q" class="form-control" placeholder="Title, author, Book ID, category, or shelf…">
+          </div>
+          <div class="col-lg-3">
+            <label class="form-label small text-muted mb-1">Category</label>
+            <select id="category" class="form-select"><option value="">All categories</option></select>
+          </div>
+          <div class="col-lg-3">
+            <label class="form-label small text-muted mb-1">Availability</label>
+            <select id="status" class="form-select">
+              <option value="">All</option>
+              <option value="available">Available</option>
+              <option value="checkedout">Fully checked out</option>
+            </select>
+          </div>
+          <div class="col-lg-2 d-grid">
+            <button class="btn btn-primary" type="button" onclick="loadBooks()">Search</button>
+          </div>
+        </div>
+        <div class="mt-2">
+          <button class="btn btn-link btn-sm p-0" type="button" onclick="clearFilters()">Clear filters</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="table-responsive">
+        <table class="table table-hover mb-0">
+          <thead>
+            <tr>
+              <th>Title</th><th>Author</th><th>Category</th><th>Shelf</th>
+              <th>Availability</th><th class="text-end">Action</th>
+            </tr>
+          </thead>
+          <tbody id="booksTable">
+            <tr><td colspan="6" class="text-center text-muted py-4">Loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <p class="text-muted small mt-3" id="roleNote"></p>
+  </div>
+
+  <!-- Reserve modal (students) -->
+  <div class="modal fade" id="reserveModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Reserve this book</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <h6 id="reserveTitle">—</h6>
+          <p class="text-muted small mb-2" id="reserveMeta">—</p>
+          <div class="alert alert-info small mb-3">
+            Reservations are held for <strong id="holdDays">3</strong> day(s) once marked ready.
+            You will receive an email and an in-app notification. Claim the book at the Circulation Desk.
+          </div>
+          <div class="mb-2">
+            <label class="form-label small">Student ID</label>
+            <input type="text" id="reserveUserId" class="form-control" readonly>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn btn-primary" id="confirmReserveBtn">Confirm Reservation</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Checkout modal (staff/admin, on-site) -->
+  <div class="modal fade" id="checkoutModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Check out at the desk</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <h6 id="checkoutTitle">—</h6>
+          <p class="text-muted small mb-3" id="checkoutMeta">—</p>
+          <div class="mb-2">
+            <label class="form-label">Student / User ID <span class="text-danger">*</span></label>
+            <input type="text" id="checkoutUserId" class="form-control" placeholder="e.g. USR-2026-001">
+          </div>
+          <div class="mb-2">
+            <label class="form-label">Due Date <span class="text-danger">*</span></label>
+            <input type="date" id="checkoutDueDate" class="form-control">
+          </div>
+          <p class="small text-muted mb-0">An email receipt and due-date reminder will be sent automatically.</p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn btn-success" id="confirmCheckoutBtn">Check Out</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="vendor/bootstrap.bundle.min.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    const isStudent = Store.role === 'student';
+    const bookCache = {};
+    let reserveModal = null;
+    let checkoutModal = null;
+
+    async function initCatalog() {
+      reserveModal = new bootstrap.Modal(document.getElementById('reserveModal'));
+      checkoutModal = new bootstrap.Modal(document.getElementById('checkoutModal'));
+      document.getElementById('reserveUserId').value = Store.userId;
+      document.getElementById('roleNote').textContent = isStudent
+        ? 'Students reserve online. Borrowing and returning are processed at the Circulation Desk.'
+        : 'Staff mode: you can check out books directly at the desk.';
+      document.getElementById('catalogHint').textContent = isStudent
+        ? 'Search the collection and reserve a book for pickup.'
+        : 'Search the collection and check out books for walk-in borrowers.';
+      const due = new Date();
+      due.setDate(due.getDate() + 14);
+      document.getElementById('checkoutDueDate').value = due.toISOString().slice(0, 10);
+
+      await loadCategories();
+      await loadBooks();
+      loadNotificationBadge();
+
+      document.getElementById('confirmReserveBtn').addEventListener('click', confirmReserve);
+      document.getElementById('confirmCheckoutBtn').addEventListener('click', confirmCheckout);
+      document.getElementById('q').addEventListener('keypress', e => { if (e.key === 'Enter') loadBooks(); });
+      document.getElementById('category').addEventListener('change', loadBooks);
+      document.getElementById('status').addEventListener('change', loadBooks);
+    }
+
+    async function loadCategories() {
+      try {
+        const result = await api('/categories');
+        const select = document.getElementById('category');
+        result.data.forEach(cat => {
+          const opt = document.createElement('option');
+          opt.value = cat.name;
+          opt.textContent = `${cat.name} (${cat.bookCount})`;
+          select.appendChild(opt);
+        });
+      } catch (err) { /* non-critical */ }
+    }
+
+    async function loadBooks() {
+      const q = document.getElementById('q').value.trim();
+      const category = document.getElementById('category').value;
+      const status = document.getElementById('status').value;
+      const params = new URLSearchParams();
+      if (q) params.set('q', q);
+      if (category) params.set('category', category);
+      if (status) params.set('status', status);
+      const tbody = document.getElementById('booksTable');
+      tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">Loading…</td></tr>';
+      try {
+        const result = await api(`/books?${params.toString()}`);
+        setText('resultCount', `${result.count} book${result.count === 1 ? '' : 's'}`);
+        if (!result.data.length) {
+          tbody.innerHTML = '<tr><td colspan="6" class="empty-state"><span class="empty-icon">🔍</span>No books matched your search.</td></tr>';
+          return;
+        }
+        result.data.forEach(book => { bookCache[book.bookId] = book; });
+        tbody.innerHTML = result.data.map(book => {
+          const available = book.availableCopies > 0;
+          let action = '';
+          if (isStudent) {
+            action = available
+              ? `<button class="btn btn-sm btn-primary" onclick="openReserve('${esc(book.bookId)}')">Reserve</button>`
+              : '<button class="btn btn-sm btn-secondary" disabled>Unavailable</button>';
+          } else {
+            action = available
+              ? `<button class="btn btn-sm btn-success" onclick="openCheckout('${esc(book.bookId)}')">Check out</button>`
+              : '<button class="btn btn-sm btn-secondary" disabled>Unavailable</button>';
+          }
+          return `<tr>
+            <td><strong>${esc(book.title)}</strong><div class="small text-muted"><code>${esc(book.bookId)}</code></div></td>
+            <td>${esc(book.author)}</td>
+            <td><span class="badge bg-light text-dark border">${esc(book.category || 'General')}</span></td>
+            <td>${esc(book.shelf || '—')}</td>
+            <td>${available
+              ? `<span class="badge bg-success">${book.availableCopies} of ${book.copies} available</span>`
+              : '<span class="badge bg-danger">All copies checked out</span>'}</td>
+            <td class="text-end sticky-actions">${action}</td>
+          </tr>`;
+        }).join('');
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center text-danger py-4">${esc(err.message)}</td></tr>`;
+      }
+    }
+
+    function clearFilters() {
+      document.getElementById('q').value = '';
+      document.getElementById('category').value = '';
+      document.getElementById('status').value = '';
+      loadBooks();
+    }
+
+    function openReserve(bookId) {
+      const book = bookCache[bookId];
+      if (!book) return;
+      setText('reserveTitle', book.title);
+      setText('reserveMeta', `${book.author} · ${book.category || 'General'} · ${book.availableCopies} of ${book.copies} available`);
+      reserveModal.show();
+      document.getElementById('confirmReserveBtn').dataset.bookId = bookId;
+    }
+
+    async function confirmReserve() {
+      const bookId = document.getElementById('confirmReserveBtn').dataset.bookId;
+      const btn = document.getElementById('confirmReserveBtn');
+      btn.disabled = true;
+      try {
+        const result = await api('/reservations', { method: 'POST', body: { userId: Store.userId, bookId } });
+        reserveModal.hide();
+        toast(result.message);
+        await loadBooks();
+        loadNotificationBadge();
+      } catch (err) {
+        toast(err.message, 'danger');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function openCheckout(bookId) {
+      const book = bookCache[bookId];
+      if (!book) return;
+      setText('checkoutTitle', book.title);
+      setText('checkoutMeta', `${book.author} · ${book.category || 'General'} · ${book.availableCopies} available`);
+      checkoutModal.show();
+      document.getElementById('confirmCheckoutBtn').dataset.bookId = bookId;
+      document.getElementById('checkoutUserId').focus();
+    }
+
+    async function confirmCheckout() {
+      const bookId = document.getElementById('confirmCheckoutBtn').dataset.bookId;
+      const userId = document.getElementById('checkoutUserId').value.trim();
+      const dueDate = document.getElementById('checkoutDueDate').value;
+      if (!userId) return toast('Enter the student/user ID.', 'warning');
+      if (!dueDate) return toast('Choose a due date.', 'warning');
+      const btn = document.getElementById('confirmCheckoutBtn');
+      btn.disabled = true;
+      try {
+        const result = await api('/loans', {
+          method: 'POST',
+          body: { userId, bookId, dueDate: new Date(dueDate + 'T00:00:00').toISOString(), mode: 'local' }
+        });
+        checkoutModal.hide();
+        document.getElementById('checkoutUserId').value = '';
+        toast(result.message);
+        await loadBooks();
+      } catch (err) {
+        toast(err.message, 'danger');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    if (requireLogin()) {
+      document.getElementById('navHost').innerHTML = Store.role === 'student'
+        ? libraryNavbar('catalog')
+        : staffNavbar('catalog');
+      initCatalog();
+    }
+  </script>
+</body>
+</html>

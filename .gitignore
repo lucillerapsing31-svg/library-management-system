@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Local environment
+.env
+.env.*
+!.env.example
+
+# Runtime data (created automatically)
+books.json
+categories.json
+emails.json
+loans.json
+notifications.json
+reservations.json
+settings.json
+users.json

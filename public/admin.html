@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LibBorrow — Admin Panel</title>
+  <link href="vendor/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="navHost"></div>
+
+  <div class="container-fluid px-4 py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+      <div>
+        <h2 class="mb-1">⚙️ Administrator Dashboard</h2>
+        <p class="text-muted mb-0">Inventory, categories, reservations, reports, announcements, and system settings.</p>
+      </div>
+      <div class="d-flex gap-2 no-print">
+        <button class="btn btn-outline-primary" type="button" onclick="runScan()">✉️ Run notification scan</button>
+        <button class="btn btn-outline-secondary" type="button" onclick="window.print()">🖨️ Print</button>
+      </div>
+    </div>
+
+    <ul class="nav nav-tabs mb-3" role="tablist">
+      <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#overviewTab" type="button">Overview</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#inventoryTab" type="button">Inventory</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#categoriesTab" type="button">Categories</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#booksTab" type="button">Books</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#reservationsTab" type="button">Reservations</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#reportsTab" type="button">Reports</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#announcementsTab" type="button">Announcements</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#settingsTab" type="button">Settings</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#emailsTab" type="button">Email Outbox</button></li>
+    </ul>
+
+    <div class="tab-content">
+      <!-- OVERVIEW -->
+      <div class="tab-pane fade show active" id="overviewTab">
+        <div class="row g-3 mb-4">
+          <div class="col-6 col-lg-2"><div class="card stat-card p-3"><div class="stat-label">Titles</div><div class="stat-value text-primary" id="ovTitles">0</div></div></div>
+          <div class="col-6 col-lg-2"><div class="card stat-card border-success p-3"><div class="stat-label">Available Copies</div><div class="stat-value text-success" id="ovAvailable">0</div></div></div>
+          <div class="col-6 col-lg-2"><div class="card stat-card border-warning p-3"><div class="stat-label">Active Loans</div><div class="stat-value text-warning" id="ovActive">0</div></div></div>
+          <div class="col-6 col-lg-2"><div class="card stat-card border-danger p-3"><div class="stat-label">Overdue</div><div class="stat-value text-danger" id="ovOverdue">0</div></div></div>
+          <div class="col-6 col-lg-2"><div class="card stat-card border-info p-3"><div class="stat-label">Reservations</div><div class="stat-value text-info" id="ovReservations">0</div></div></div>
+          <div class="col-6 col-lg-2"><div class="card stat-card border-danger p-3"><div class="stat-label">Outstanding Fines</div><div class="stat-value text-danger" id="ovFines">₱0.00</div></div></div>
+        </div>
+
+        <div class="row g-4">
+          <div class="col-lg-7">
+            <div class="card">
+              <div class="card-header">Recent circulation</div>
+              <div class="table-responsive">
+                <table class="table mb-0">
+                  <thead><tr><th>Student</th><th>Book</th><th>Borrowed</th><th>Status</th></tr></thead>
+                  <tbody id="ovRecentLoans"><tr><td colspan="4" class="text-center text-muted py-4">Loading…</td></tr></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-5">
+            <div class="card mb-4">
+              <div class="card-header">Today at a glance</div>
+              <div class="card-body">
+                <div class="d-flex justify-content-between py-1"><span class="text-muted">Borrowed today</span><strong id="ovBorrowedToday">0</strong></div>
+                <div class="d-flex justify-content-between py-1"><span class="text-muted">Returned today</span><strong id="ovReturnedToday">0</strong></div>
+                <div class="d-flex justify-content-between py-1"><span class="text-muted">Reservations today</span><strong id="ovResToday">0</strong></div>
+                <div class="d-flex justify-content-between py-1"><span class="text-muted">Emails sent</span><strong id="ovEmails">0</strong></div>
+                <div class="d-flex justify-content-between py-1"><span class="text-muted">Registered users</span><strong id="ovUsers">0</strong></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Pending reservations</span>
+                <button class="btn btn-sm btn-outline-primary" type="button" onclick="switchTab('reservationsTab')">Manage</button>
+              </div>
+              <div class="card-body" id="ovPendingRes"><p class="text-muted mb-0">Loading…</p></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- INVENTORY -->
+      <div class="tab-pane fade" id="inventoryTab">
+        <div class="row g-3 mb-3">
+          <div class="col-6 col-lg-2"><div class="card stat-card p-3"><div class="stat-label">Titles</div><div class="stat-value" id="invTitles">0</div></div></div>
+          <div class="col-6 col-lg-2"><div class="card stat-card border-primary p-3"><div class="stat-label">Total Copies</div><div class="stat-value text-primary" id="invCopies">0</div></div></div>
+          <div class="col-6 col-lg-2"><div class="card stat-card border-success p-3"><div class="stat-label">Available</div><div class="stat-value text-success" id="invAvailable">0</div></div></div>
+          <div class="col-6 col-lg-2"><div class="card stat-card border-warning p-3"><div class="stat-label">Borrowed</div><div class="stat-value text-warning" id="invBorrowed">0</div></div></div>
+          <div class="col-6 col-lg-2"><div class="card stat-card border-danger p-3"><div class="stat-label">Damaged</div><div class="stat-value text-danger" id="invDamaged">0</div></div></div>
+          <div class="col-6 col-lg-2"><div class="card stat-card border-dark p-3"><div class="stat-label">Lost</div><div class="stat-value text-dark" id="invLost">0</div></div></div>
+        </div>
+        <div class="card">
+          <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span>Book inventory</span>
+            <div class="d-flex flex-wrap gap-2 no-print">
+              <input type="text" id="invQ" class="form-control form-control-sm" style="width:230px" placeholder="Search title, Book ID, shelf…">
+              <select id="invCategory" class="form-select form-select-sm" style="width:170px"><option value="">All categories</option></select>
+              <button class="btn btn-sm btn-primary" type="button" onclick="loadInventory()">Search</button>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="table mb-0">
+              <thead><tr><th>Title</th><th>Category</th><th>Shelf</th><th>Copies</th><th>Available</th><th>Damaged</th><th>Lost</th><th>Condition</th><th class="text-end">Action</th></tr></thead>
+              <tbody id="inventoryBody"><tr><td colspan="9" class="text-center text-muted py-4">Loading…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- CATEGORIES -->
+      <div class="tab-pane fade" id="categoriesTab">
+        <div class="card">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <span>Book categories</span>
+            <button class="btn btn-sm btn-primary" type="button" onclick="openCategoryModal()">+ Add category</button>
+          </div>
+          <div class="table-responsive">
+            <table class="table mb-0">
+              <thead><tr><th>Category</th><th>Description</th><th>Titles</th><th>Copies</th><th>Available</th><th class="text-end">Actions</th></tr></thead>
+              <tbody id="categoriesBody"><tr><td colspan="6" class="text-center text-muted py-4">Loading…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- BOOKS -->
+      <div class="tab-pane fade" id="booksTab">
+        <div class="card">
+          <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span>Book catalog</span>
+            <div class="d-flex flex-wrap gap-2 no-print">
+              <input type="text" id="bookQ" class="form-control form-control-sm" style="width:230px" placeholder="Search title, author, Book ID…">
+              <button class="btn btn-sm btn-outline-primary" type="button" onclick="loadBooks()">Search</button>
+              <button class="btn btn-sm btn-primary" type="button" onclick="openBookModal()">+ Add book</button>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="table mb-0">
+              <thead><tr><th>Book ID</th><th>Title</th><th>Author</th><th>Category</th><th>Shelf</th><th>Available / Copies</th><th class="text-end">Actions</th></tr></thead>
+              <tbody id="booksBody"><tr><td colspan="7" class="text-center text-muted py-4">Loading…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- RESERVATIONS -->
+      <div class="tab-pane fade" id="reservationsTab">
+        <div class="card">
+          <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span>Reservation tracking</span>
+            <div class="d-flex flex-wrap gap-2 no-print">
+              <input type="text" id="adminResQ" class="form-control form-control-sm" style="width:230px" placeholder="Search code, user, title…">
+              <select id="adminResStatus" class="form-select form-select-sm" style="width:160px">
+                <option value="">All statuses</option>
+                <option value="PENDING">Pending</option>
+                <option value="READY">Ready</option>
+                <option value="FULFILLED">Fulfilled</option>
+                <option value="CANCELLED">Cancelled</option>
+                <option value="DECLINED">Declined</option>
+                <option value="EXPIRED">Expired</option>
+              </select>
+              <button class="btn btn-sm btn-primary" type="button" onclick="loadReservations()">Search</button>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="table mb-0">
+              <thead><tr><th>Code</th><th>Student</th><th>Book</th><th>Mode</th><th>Reserved</th><th>Status</th><th>Queue</th><th class="text-end">Actions</th></tr></thead>
+              <tbody id="adminResBody"><tr><td colspan="8" class="text-center text-muted py-4">Loading…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- REPORTS -->
+      <div class="tab-pane fade" id="reportsTab">
+        <ul class="nav nav-pills mb-3" role="tablist">
+          <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#dailyReport" type="button">📅 Daily Report</button></li>
+          <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#monthlyReport" type="button">🗓️ Monthly Report</button></li>
+        </ul>
+
+        <div class="tab-content">
+          <div class="tab-pane fade show active" id="dailyReport">
+            <div class="card mb-3 no-print">
+              <div class="card-body">
+                <div class="row g-2 align-items-end">
+                  <div class="col-lg-3">
+                    <label class="form-label small text-muted mb-1">Date</label>
+                    <input type="date" id="dailyDate" class="form-control">
+                  </div>
+                  <div class="col-lg-5">
+                    <label class="form-label small text-muted mb-1">Search in report</label>
+                    <input type="text" id="dailyQ" class="form-control" placeholder="Student ID, book title, Book ID, or category…">
+                  </div>
+                  <div class="col-lg-4 d-flex gap-2">
+                    <button class="btn btn-primary flex-fill" type="button" onclick="loadDailyReport()">Generate</button>
+                    <button class="btn btn-outline-secondary" type="button" onclick="exportReportCSV('daily')">CSV</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div id="dailyReportBody"><div class="card"><div class="card-body text-muted">Choose a date and click Generate.</div></div></div>
+          </div>
+
+          <div class="tab-pane fade" id="monthlyReport">
+            <div class="card mb-3 no-print">
+              <div class="card-body">
+                <div class="row g-2 align-items-end">
+                  <div class="col-lg-3">
+                    <label class="form-label small text-muted mb-1">Month</label>
+                    <input type="month" id="monthlyMonth" class="form-control">
+                  </div>
+                  <div class="col-lg-5">
+                    <label class="form-label small text-muted mb-1">Search in report</label>
+                    <input type="text" id="monthlyQ" class="form-control" placeholder="Student ID, book title, Book ID, or category…">
+                  </div>
+                  <div class="col-lg-4 d-flex gap-2">
+                    <button class="btn btn-primary flex-fill" type="button" onclick="loadMonthlyReport()">Generate</button>
+                    <button class="btn btn-outline-secondary" type="button" onclick="exportReportCSV('monthly')">CSV</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div id="monthlyReportBody"><div class="card"><div class="card-body text-muted">Choose a month and click Generate.</div></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ANNOUNCEMENTS -->
+      <div class="tab-pane fade" id="announcementsTab">
+        <div class="card">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <span>Student home announcements</span>
+            <button class="btn btn-sm btn-primary" type="button" onclick="openAnnouncementModal()">+ Post announcement</button>
+          </div>
+          <div class="table-responsive">
+            <table class="table mb-0">
+              <thead><tr><th>Title</th><th>Message</th><th>Date</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+              <tbody id="announcementsBody"><tr><td colspan="5" class="text-center text-muted py-4">Loading…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- SETTINGS -->
+      <div class="tab-pane fade" id="settingsTab">
+        <div class="card">
+          <div class="card-header">Library settings & student home information</div>
+          <div class="card-body">
+            <form id="settingsForm">
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label class="form-label">Library name</label>
+                  <input type="text" id="setLibraryName" class="form-control">
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label">Tagline</label>
+                  <input type="text" id="setTagline" class="form-control">
+                </div>
+                <div class="col-md-3">
+                  <label class="form-label">Fine per day (₱)</label>
+                  <input type="number" id="setFinePerDay" class="form-control" min="0" step="0.01">
+                </div>
+                <div class="col-md-3">
+                  <label class="form-label">Loan period (days)</label>
+                  <input type="number" id="setLoanDays" class="form-control" min="1">
+                </div>
+                <div class="col-md-3">
+                  <label class="form-label">Max books per student</label>
+                  <input type="number" id="setMaxBooks" class="form-control" min="1">
+                </div>
+                <div class="col-md-3">
+                  <label class="form-label">Max reservations per student</label>
+                  <input type="number" id="setMaxReservations" class="form-control" min="1">
+                </div>
+                <div class="col-md-3">
+                  <label class="form-label">Reservation hold (days)</label>
+                  <input type="number" id="setHoldDays" class="form-control" min="1">
+                </div>
+                <div class="col-md-3">
+                  <label class="form-label">Library email</label>
+                  <input type="email" id="setLibraryEmail" class="form-control">
+                </div>
+                <div class="col-md-6 d-flex align-items-end">
+                  <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" id="setEmailNotifications">
+                    <label class="form-check-label" for="setEmailNotifications">Send email notifications</label>
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label">Contact</label>
+                  <input type="text" id="setContact" class="form-control">
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label">Address / location</label>
+                  <input type="text" id="setAddress" class="form-control">
+                </div>
+                <div class="col-12">
+                  <label class="form-label">Library hours</label>
+                  <textarea id="setHours" class="form-control" rows="3"></textarea>
+                </div>
+                <div class="col-12">
+                  <label class="form-label">Rules (one per line)</label>
+                  <textarea id="setRules" class="form-control" rows="5"></textarea>
+                </div>
+              </div>
+              <button class="btn btn-primary mt-3" type="submit">Save settings</button>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <!-- EMAILS -->
+      <div class="tab-pane fade" id="emailsTab">
+        <div class="card mb-3 no-print">
+          <div class="card-body">
+            <div class="row g-2 align-items-end">
+              <div class="col-md-6">
+                <label class="form-label small text-muted mb-1">Send a test email</label>
+                <input type="email" id="testEmailTo" class="form-control" placeholder="recipient@example.com">
+              </div>
+              <div class="col-md-3">
+                <button class="btn btn-outline-primary w-100" type="button" onclick="sendTestEmail()">Send test</button>
+              </div>
+              <div class="col-md-3">
+                <button class="btn btn-outline-secondary w-100" type="button" onclick="loadEmails()">Refresh outbox</button>
+              </div>
+            </div>
+            <p class="text-muted small mb-0 mt-2">Emails are sent through SMTP when configured; otherwise they are stored in the local outbox so you can review them offline.</p>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">Email outbox</div>
+          <div class="table-responsive">
+            <table class="table mb-0">
+              <thead><tr><th>Sent</th><th>To</th><th>Subject</th><th>Transport</th><th>Status</th></tr></thead>
+              <tbody id="emailsBody"><tr><td colspan="5" class="text-center text-muted py-4">Loading…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Book modal -->
+  <div class="modal fade" id="bookModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title" id="bookModalTitle">Add book</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <input type="hidden" id="bookMode">
+          <div class="row g-3">
+            <div class="col-md-6"><label class="form-label">Book ID <span class="text-danger">*</span></label><input type="text" id="bookIdInput" class="form-control" placeholder="e.g. BK-009"></div>
+            <div class="col-md-6"><label class="form-label">Category</label><select id="bookCategory" class="form-select"></select></div>
+            <div class="col-md-6"><label class="form-label">Title <span class="text-danger">*</span></label><input type="text" id="bookTitle" class="form-control"></div>
+            <div class="col-md-6"><label class="form-label">Author <span class="text-danger">*</span></label><input type="text" id="bookAuthor" class="form-control" placeholder="Last Name, First Name"></div>
+            <div class="col-md-4"><label class="form-label">Copies</label><input type="number" id="bookCopies" class="form-control" min="1" value="1"></div>
+            <div class="col-md-4"><label class="form-label">Shelf</label><input type="text" id="bookShelf" class="form-control" placeholder="e.g. A-01"></div>
+            <div class="col-md-4"><label class="form-label">Condition</label>
+              <select id="bookCondition" class="form-select">
+                <option value="good">Good</option><option value="fair">Fair</option><option value="damaged">Damaged</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary" type="button" onclick="saveBook()">Save book</button></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Inventory modal -->
+  <div class="modal fade" id="inventoryModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title">Update inventory</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <h6 id="invTitle">—</h6>
+          <p class="text-muted small mb-3" id="invMeta">—</p>
+          <div class="row g-2">
+            <div class="col-6"><label class="form-label">Total copies</label><input type="number" id="invCopiesInput" class="form-control" min="0"></div>
+            <div class="col-6"><label class="form-label">Available copies</label><input type="number" id="invAvailableInput" class="form-control" min="0"></div>
+            <div class="col-6"><label class="form-label">Damaged</label><input type="number" id="invDamagedInput" class="form-control" min="0"></div>
+            <div class="col-6"><label class="form-label">Lost</label><input type="number" id="invLostInput" class="form-control" min="0"></div>
+            <div class="col-6"><label class="form-label">Shelf</label><input type="text" id="invShelfInput" class="form-control"></div>
+            <div class="col-6"><label class="form-label">Condition</label>
+              <select id="invConditionInput" class="form-select"><option value="good">Good</option><option value="fair">Fair</option><option value="damaged">Damaged</option></select>
+            </div>
+            <div class="col-12"><label class="form-label">Note (optional)</label><input type="text" id="invNoteInput" class="form-control" placeholder="e.g. 2 copies marked damaged after audit"></div>
+          </div>
+        </div>
+        <div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary" type="button" onclick="saveInventory()">Save inventory</button></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Category modal -->
+  <div class="modal fade" id="categoryModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title" id="categoryModalTitle">Add category</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <input type="hidden" id="categoryId">
+          <div class="mb-2"><label class="form-label">Name <span class="text-danger">*</span></label><input type="text" id="categoryName" class="form-control"></div>
+          <div class="mb-2"><label class="form-label">Description</label><input type="text" id="categoryDescription" class="form-control"></div>
+          <div class="mb-2"><label class="form-label">Color label</label>
+            <select id="categoryColor" class="form-select">
+              <option value="Primary">Primary</option><option value="Fiction">Fiction</option><option value="Science">Science</option>
+              <option value="Technology">Technology</option><option value="Reference">Reference</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary" type="button" onclick="saveCategory()">Save category</button></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Announcement modal -->
+  <div class="modal fade" id="announcementModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title" id="announcementModalTitle">Post announcement</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <input type="hidden" id="announcementId">
+          <div class="mb-2"><label class="form-label">Title <span class="text-danger">*</span></label><input type="text" id="announcementTitle" class="form-control"></div>
+          <div class="mb-2"><label class="form-label">Message <span class="text-danger">*</span></label><textarea id="announcementBody" class="form-control" rows="4"></textarea></div>
+          <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="announcementActive" checked><label class="form-check-label" for="announcementActive">Visible on student home</label></div>
+        </div>
+        <div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary" type="button" onclick="saveAnnouncement()">Save</button></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="vendor/bootstrap.bundle.min.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    const state = { books: {}, categories: [], inventory: {}, reservations: {}, announcements: [], reports: {} };
+    let bookModal, inventoryModal, categoryModal, announcementModal;
+
+    async function initAdmin() {
+      bookModal = new bootstrap.Modal(document.getElementById('bookModal'));
+      inventoryModal = new bootstrap.Modal(document.getElementById('inventoryModal'));
+      categoryModal = new bootstrap.Modal(document.getElementById('categoryModal'));
+      announcementModal = new bootstrap.Modal(document.getElementById('announcementModal'));
+
+      document.getElementById('dailyDate').value = todayInput();
+      document.getElementById('monthlyMonth').value = monthInput();
+      document.getElementById('invQ').addEventListener('keypress', e => { if (e.key === 'Enter') loadInventory(); });
+      document.getElementById('bookQ').addEventListener('keypress', e => { if (e.key === 'Enter') loadBooks(); });
+      document.getElementById('adminResQ').addEventListener('keypress', e => { if (e.key === 'Enter') loadReservations(); });
+      document.getElementById('settingsForm').addEventListener('submit', saveSettings);
+
+      await Promise.all([
+        loadStats(), loadCategories(), loadBooks(), loadInventory(),
+        loadReservations(), loadAnnouncements(), loadSettings(), loadEmails(),
+        loadDailyReport(), loadMonthlyReport()
+      ]);
+    }
+
+    function switchTab(id) {
+      const trigger = document.querySelector(`[data-bs-target="#${id}"]`);
+      if (trigger) new bootstrap.Tab(trigger).show();
+    }
+
+    /* ---------- Overview ---------- */
+    async function loadStats() {
+      try {
+        const { data } = await api('/stats');
+        setText('ovTitles', data.totalBooks);
+        setText('ovAvailable', data.availableCopies);
+        setText('ovActive', data.activeLoans);
+        setText('ovOverdue', data.overdueLoans);
+        setText('ovReservations', data.totalReservations);
+        setText('ovFines', money(data.outstandingFines));
+        setText('ovBorrowedToday', data.borrowedToday);
+        setText('ovReturnedToday', data.returnedToday);
+        setText('ovResToday', data.reservationsToday);
+        setText('ovEmails', data.emailsSent);
+        setText('ovUsers', data.users);
+
+        const loans = await api('/loans?status=ACTIVE');
+        document.getElementById('ovRecentLoans').innerHTML = loans.data.slice(0, 8).map(l => `
+          <tr>
+            <td>${esc(l.userId)}</td>
+            <td>${esc(l.title)}</td>
+            <td>${fmtDate(l.borrowedAt)}</td>
+            <td>${loanBadge(l)}</td>
+          </tr>`).join('') || '<tr><td colspan="4" class="empty-state">No active loans.</td></tr>';
+
+        const pending = await api('/reservations?status=PENDING');
+        document.getElementById('ovPendingRes').innerHTML = pending.data.slice(0, 5).map(r => `
+          <div class="border-bottom pb-2 mb-2">
+            <div class="d-flex justify-content-between gap-2">
+              <strong>${esc(r.title)}</strong>${reservationBadge(r)}
+            </div>
+            <div class="small text-muted"><code>${esc(r.code)}</code> · ${esc(r.userId)} · ${fmtDate(r.createdAt)}</div>
+          </div>`).join('') || '<p class="text-muted mb-0">No pending reservations.</p>';
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    /* ---------- Categories ---------- */
+    async function loadCategories() {
+      try {
+        const result = await api('/categories');
+        state.categories = result.data;
+        const tbody = document.getElementById('categoriesBody');
+        tbody.innerHTML = result.data.map(c => `
+          <tr>
+            <td><span class="badge bg-primary">${esc(c.name)}</span></td>
+            <td>${esc(c.description || '')}</td>
+            <td>${c.bookCount}</td>
+            <td>${c.copies}</td>
+            <td>${c.availableCopies}</td>
+            <td class="text-end sticky-actions">
+              <button class="btn btn-sm btn-outline-primary" onclick="openCategoryModal('${esc(c.id)}')">Edit</button>
+              <button class="btn btn-sm btn-outline-danger" onclick="deleteCategory('${esc(c.id)}')">Delete</button>
+            </td>
+          </tr>`).join('') || '<tr><td colspan="6" class="empty-state">No categories yet.</td></tr>';
+
+        const filter = document.getElementById('invCategory');
+        const current = filter.value;
+        filter.innerHTML = '<option value="">All categories</option>' + result.data.map(c => `<option value="${esc(c.name)}">${esc(c.name)}</option>`).join('');
+        filter.value = current;
+
+        const bookCategory = document.getElementById('bookCategory');
+        bookCategory.innerHTML = result.data.map(c => `<option value="${esc(c.name)}">${esc(c.name)}</option>`).join('') || '<option value="General">General</option>';
+      } catch (err) {
+        toast(err.message, 'danger');
+      }
+    }
+
+    function openCategoryModal(id) {
+      const cat = state.categories.find(c => c.id === id);
+      setText('categoryModalTitle', cat ? 'Edit category' : 'Add category');
+      document.getElementById('categoryId').value = cat ? cat.id : '';
+      document.getElementById('categoryName').value = cat ? cat.name : '';
+      document.getElementById('categoryDescription').value = cat ? cat.description || '' : '';
+      document.getElementById('categoryColor').value = cat ? cat.color || 'Primary' : 'Primary';
+      categoryModal.show();
+    }
+
+    async function saveCategory() {
+      const id = document.getElementById('categoryId').value;
+      const name = document.getElementById('categoryName').value.trim();
+      const description = document.getElementById('categoryDescription').value.trim();
+      const color = document.getElementById('categoryColor').value;
+      if (!name) return toast('Category name is required.', 'warning');
+      try {
+        if (id) await api(`/categories/${id}`, { method: 'PUT', body: { name, description, color } });
+        else await api('/categories', { method: 'POST', body: { name, description, color } });
+        categoryModal.hide();
+        toast('Category saved.');
+        await Promise.all([loadCategories(), loadBooks(), loadInventory()]);
+      } catch (err) {
+        toast(err.message, 'danger');
+      }
+    }
+
+    async function deleteCategory(id) {
+      if (!confirm('Delete this category? Only empty categories can be deleted.')) return;
+      try {
+        await api(`/categories/${id}`, { method: 'DELETE' });
+        toast('Category deleted.');
+        await Promise.all([loadCategories(), loadBooks(), loadInventory()]);
+      } catch (err) {
+        toast(err.message, 'danger');
+      }
+    }
+
+    /* ---------- Books ---------- */
+    async function loadBooks() {
+      const q = document.getElementById('bookQ').value.trim();
+      const tbody = document.getElementById('booksBody');
+      try {
+        const result = await api(`/books?${q ? 'q=' + encodeURIComponent(q) : ''}`);
+        state.books = {};
+        result.data.forEach(b => { state.books[b.bookId] = b; });
+        tbody.innerHTML = result.data.map(b => `
+          <tr>
+            <td><code>${esc(b.bookId)}</code></td>
+            <td><strong>${esc(b.title)}</strong></td>
+            <td>${esc(b.author)}</td>
+            <td><span class="badge bg-light text-dark border">${esc(b.category || 'General')}</span></td>
+            <td>${esc(b.shelf || '—')}</td>
+            <td>${b.availableCopies} / ${b.copies}</td>
+            <td class="text-end sticky-actions">
+              <button class="btn btn-sm btn-outline-primary" onclick="openBookModal('${esc(b.bookId)}')">Edit</button>
+              <button class="btn btn-sm btn-outline-danger" onclick="deleteBook('${esc(b.bookId)}')">Delete</button>
+            </td>
+          </tr>`).join('') || '<tr><td colspan="7" class="empty-state">No books found.</td></tr>';
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="7" class="text-center text-danger py-4">${esc(err.message)}</td></tr>`;
+      }
+    }
+
+    function nextBookId() {
+      let highest = 0;
+      Object.values(state.books).forEach(b => {
+        const match = String(b.bookId || '').match(/^BK-(\d+)$/i);
+        if (match) highest = Math.max(highest, Number(match[1]));
+      });
+      return 'BK-' + String(highest + 1).padStart(3, '0');
+    }
+
+    function openBookModal(bookId) {
+      const book = bookId ? state.books[bookId] : null;
+      document.getElementById('bookMode').value = book ? 'edit' : 'add';
+      setText('bookModalTitle', book ? 'Edit book' : 'Add book');
+      document.getElementById('bookIdInput').value = book ? book.bookId : nextBookId();
+      document.getElementById('bookIdInput').disabled = Boolean(book);
+      document.getElementById('bookTitle').value = book ? book.title : '';
+      document.getElementById('bookAuthor').value = book ? book.author : '';
+      document.getElementById('bookCategory').value = book ? (book.category || 'General') : (state.categories[0] ? state.categories[0].name : 'General');
+      document.getElementById('bookCopies').value = book ? book.copies : 1;
+      document.getElementById('bookShelf').value = book ? book.shelf || '' : '';
+      document.getElementById('bookCondition').value = book ? book.condition || 'good' : 'good';
+      bookModal.show();
+    }
+
+    async function saveBook() {
+      const mode = document.getElementById('bookMode').value;
+      const bookId = document.getElementById('bookIdInput').value.trim();
+      const title = document.getElementById('bookTitle').value.trim();
+      const author = document.getElementById('bookAuthor').value.trim();
+      const category = document.getElementById('bookCategory').value;
+      const copies = parseInt(document.getElementById('bookCopies').value, 10) || 1;
+      const shelf = document.getElementById('bookShelf').value.trim();
+      const condition = document.getElementById('bookCondition').value;
+      if (!bookId || !title || !author) return toast('Book ID, title, and author are required.', 'warning');
+      try {
+        if (mode === 'edit') await api(`/books/${encodeURIComponent(bookId)}`, { method: 'PUT', body: { title, author, category, copies, shelf, condition } });
+        else await api('/books', { method: 'POST', body: { bookId, title, author, category, copies, shelf, condition } });
+        bookModal.hide();
+        toast('Book saved.');
+        await Promise.all([loadBooks(), loadInventory(), loadCategories(), loadStats()]);
+      } catch (err) {
+        toast(err.message, 'danger');
+      }
+    }
+
+    async function deleteBook(bookId) {
+      if (!confirm('Delete this book? Books with active loans or reservations cannot be deleted.')) return;
+      try {
+        await api(`/books/${encodeURIComponent(bookId)}`, { method: 'DELETE' });
+        toast('Book deleted.');
+        await Promise.all([loadBooks(), loadInventory(), loadCategories(), loadStats()]);
+      } catch (err) {
+        toast(err.message, 'danger');
+      }
+    }
+
+    /* ---------- Inventory ---------- */
+    async function loadInventory() {
+      const params = new URLSearchParams();
+      const q = document.getElementById('invQ').value.trim();
+      const category = document.getElementById('invCategory').value;
+      if (q) params.set('q', q);
+      if (category) params.set('category', category);
+      const tbody = document.getElementById('inventoryBody');
+      try {
+        const result = await api(`/reports/inventory?${params.toString()}`);
+        const { books, summary } = result.data;
+        state.inventory = {};
+        books.forEach(b => { state.inventory[b.bookId] = b; });
+        setText('invTitles', summary.titles);
+        setText('invCopies', summary.totalCopies);
+        setText('invAvailable', summary.availableCopies);
+        setText('invBorrowed', summary.borrowedCopies);
+        setText('invDamaged', summary.damaged);
+        setText('invLost', summary.lost);
+        tbody.innerHTML = books.map(b => `
+          <tr>
+            <td><strong>${esc(b.title)}</strong><div class="small text-muted"><code>${esc(b.bookId)}</code></div></td>
+            <td>${esc(b.category || 'General')}</td>
+            <td>${esc(b.shelf || '—')}</td>
+            <td>${b.copies}</td>
+            <td><span class="badge ${b.availableCopies > 0 ? 'bg-success' : 'bg-danger'}">${b.availableCopies}</span></td>
+            <td>${b.damaged || 0}</td>
+            <td>${b.lost || 0}</td>
+            <td><span class="badge bg-light text-dark border">${esc(b.condition || 'good')}</span></td>
+            <td class="text-end"><button class="btn btn-sm btn-outline-primary" onclick="openInventory('${esc(b.bookId)}')">Update</button></td>
+          </tr>`).join('') || '<tr><td colspan="9" class="empty-state">No inventory records found.</td></tr>';
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="9" class="text-center text-danger py-4">${esc(err.message)}</td></tr>`;
+      }
+    }
+
+    function openInventory(bookId) {
+      const b = state.inventory[bookId];
+      if (!b) return;
+      setText('invTitle', b.title);
+      setText('invMeta', `${b.bookId} · ${b.author}`);
+      document.getElementById('invCopiesInput').value = b.copies;
+      document.getElementById('invAvailableInput').value = b.availableCopies;
+      document.getElementById('invDamagedInput').value = b.damaged || 0;
+      document.getElementById('invLostInput').value = b.lost || 0;
+      document.getElementById('invShelfInput').value = b.shelf || '';
+      document.getElementById('invConditionInput').value = b.condition || 'good';
+      document.getElementById('invNoteInput').value = '';
+      document.getElementById('inventoryModal').dataset.bookId = bookId;
+      inventoryModal.show();
+    }
+
+    async function saveInventory() {
+      const bookId = document.getElementById('inventoryModal').dataset.bookId;
+      const body = {
+        copies: parseInt(document.getElementById('invCopiesInput').value, 10),
+        availableCopies: parseInt(document.getElementById('invAvailableInput').value, 10),
+        damaged: parseInt(document.getElementById('invDamagedInput').value, 10) || 0,
+        lost: parseInt(document.getElementById('invLostInput').value, 10) || 0,
+        shelf: document.getElementById('invShelfInput').value.trim(),
+        condition: document.getElementById('invConditionInput').value,
+        note: document.getElementById('invNoteInput').value.trim()
+      };
+      try {
+        await api(`/books/${encodeURIComponent(bookId)}/inventory`, { method: 'PUT', body });
+        inventoryModal.hide();
+        toast('Inventory updated.');
+        await Promise.all([loadInventory(), loadBooks(), loadStats()]);
+      } catch (err) {
+        toast(err.message, 'danger');
+      }
+    }
+
+    /* ---------- Reservations ---------- */
+    async function loadReservations() {
+      const params = new URLSearchParams();
+      const status = document.getElementById('adminResStatus').value;
+      const q = document.getElementById('adminResQ').value.trim();
+      if (status) params.set('status', status);
+      if (q) params.set('q', q);
+      const tbody = document.getElementById('adminResBody');
+      try {
+        const result = await api(`/reservations?${params.toString()}`);
+        state.reservations = {};
+        result.data.forEach(r => { state.reservations[r.id] = r; });
+        tbody.innerHTML = result.data.map(r => {
+          const actions = [];
+          const hasCopy = Number(r.availableCopies) > 0;
+          if (r.status === 'PENDING') actions.push(`<button class="btn btn-sm btn-info text-dark" onclick="setResStatus('${esc(r.id)}','READY')">Mark ready</button>`);
+          if (['PENDING', 'READY'].includes(r.status)) {
+            if (hasCopy) actions.push(`<button class="btn btn-sm btn-success" onclick="fulfillReservation('${esc(r.id)}')">Check out</button>`);
+            else actions.push('<span class="small text-muted">Waiting for copy</span>');
+            actions.push(`<button class="btn btn-sm btn-outline-danger" onclick="setResStatus('${esc(r.id)}','CANCELLED')">Cancel</button>`);
+          }
+          return `<tr>
+            <td><code>${esc(r.code)}</code></td>
+            <td>${esc(r.userId)}<div class="small text-muted">${esc(r.userName || '')}</div></td>
+            <td>${esc(r.title)}<div class="small text-muted"><code>${esc(r.bookId)}</code></div></td>
+            <td><span class="badge bg-light text-dark border">${r.mode === 'local' ? 'On-site' : 'Online'}</span></td>
+            <td>${fmtDateTime(r.createdAt)}</td>
+            <td>${reservationBadge(r)}</td>
+            <td>${r.queuePosition ? '#' + r.queuePosition : '—'}</td>
+            <td class="text-end sticky-actions">${actions.join(' ') || '<span class="text-muted small">—</span>'}</td>
+          </tr>`;
+        }).join('') || '<tr><td colspan="8" class="empty-state">No reservations found.</td></tr>';
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="8" class="text-center text-danger py-4">${esc(err.message)}</td></tr>`;
+      }
+    }
+
+    async function setResStatus(id, status) {
+      if (!confirm(`Mark reservation as ${status}?`)) return;
+      try {
+        await api(`/reservations/${id}/status`, { method: 'PUT', body: { status } });
+        toast(`Reservation marked ${status}.`);
+        await Promise.all([loadReservations(), loadStats(), loadEmails()]);
+      } catch (err) {
+        toast(err.message, 'danger');
+      }
+    }
+
+    async function fulfillReservation(id) {
+      if (!confirm('Check out this reservation for the student? The default loan period will be used.')) return;
+      try {
+        await api(`/reservations/${id}/fulfill`, { method: 'POST' });
+        toast('Reservation checked out.');
+        await Promise.all([loadReservations(), loadInventory(), loadBooks(), loadStats(), loadEmails()]);
+      } catch (err) {
+        toast(err.message, 'danger');
+      }
+    }
+
+    /* ---------- Reports ---------- */
+    async function loadDailyReport() {
+      const date = document.getElementById('dailyDate').value || todayInput();
+      const q = document.getElementById('dailyQ').value.trim();
+      const host = document.getElementById('dailyReportBody');
+      host.innerHTML = '<div class="card"><div class="card-body text-muted">Generating…</div></div>';
+      try {
+        const result = await api(`/reports/daily?date=${encodeURIComponent(date)}&q=${encodeURIComponent(q)}`);
+        state.reports.daily = result.data;
+        host.innerHTML = renderReport(result.data, 'daily');
+      } catch (err) {
+        host.innerHTML = `<div class="card"><div class="card-body text-danger">${esc(err.message)}</div></div>`;
+      }
+    }
+
+    async function loadMonthlyReport() {
+      const month = document.getElementById('monthlyMonth').value || monthInput();
+      const q = document.getElementById('monthlyQ').value.trim();
+      const host = document.getElementById('monthlyReportBody');
+      host.innerHTML = '<div class="card"><div class="card-body text-muted">Generating…</div></div>';
+      try {
+        const result = await api(`/reports/monthly?month=${encodeURIComponent(month)}&q=${encodeURIComponent(q)}`);
+        state.reports.monthly = result.data;
+        host.innerHTML = renderReport(result.data, 'monthly');
+      } catch (err) {
+        host.innerHTML = `<div class="card"><div class="card-body text-danger">${esc(err.message)}</div></div>`;
+      }
+    }
+
+    function renderReport(report, type) {
+      const s = report.summary;
+      const summary = `<div class="row g-2 mb-3">
+        <div class="col-6 col-lg-2"><div class="report-summary"><span class="text-muted small">Borrowed</span><strong>${s.borrowed}</strong></div></div>
+        <div class="col-6 col-lg-2"><div class="report-summary"><span class="text-muted small">Returned</span><strong>${s.returned}</strong></div></div>
+        <div class="col-6 col-lg-2"><div class="report-summary"><span class="text-muted small">Reservations</span><strong>${s.reservations}</strong></div></div>
+        <div class="col-6 col-lg-2"><div class="report-summary"><span class="text-muted small">Fines collected</span><strong class="text-success">${money(s.finesCollected)}</strong></div></div>
+        <div class="col-6 col-lg-2"><div class="report-summary"><span class="text-muted small">Overdue now</span><strong class="text-danger">${s.overdue}</strong></div></div>
+        <div class="col-6 col-lg-2"><div class="report-summary"><span class="text-muted small">Outstanding fines</span><strong class="text-danger">${money(s.outstandingFines)}</strong></div></div>
+      </div>`;
+
+      const category = report.categoryBreakdown.length
+        ? report.categoryBreakdown.map(c => `<div class="chart-row"><div class="chart-label">${esc(c.category)}</div><div class="chart-track"><div class="chart-bar" style="width:${Math.max(3, (c.count / report.categoryBreakdown[0].count) * 100)}%"></div></div><div class="chart-value">${c.count}</div></div>`).join('')
+        : '<p class="text-muted small mb-0">No borrowing activity.</p>';
+
+      const borrowTable = `<div class="card mb-3"><div class="card-header">Borrowed (${report.borrows.length})</div><div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>Student</th><th>Book</th><th>Category</th><th>Borrowed</th><th>Due</th></tr></thead><tbody>${report.borrows.map(l => `<tr><td>${esc(l.userId)}</td><td>${esc(l.title)}</td><td>${esc(l.category || '—')}</td><td>${fmtDate(l.borrowedAt)}</td><td>${fmtDate(l.dueDate)}</td></tr>`).join('') || '<tr><td colspan="5" class="text-muted text-center">None</td></tr>'}</tbody></table></div></div>`;
+
+      const returnTable = `<div class="card mb-3"><div class="card-header">Returned (${report.returns.length})</div><div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>Student</th><th>Book</th><th>Returned</th><th>Fine</th></tr></thead><tbody>${report.returns.map(l => `<tr><td>${esc(l.userId)}</td><td>${esc(l.title)}</td><td>${fmtDate(l.returnedAt)}</td><td>${money(l.fine)}</td></tr>`).join('') || '<tr><td colspan="4" class="text-muted text-center">None</td></tr>'}</tbody></table></div></div>`;
+
+      const reservationTable = `<div class="card mb-3"><div class="card-header">Reservations (${report.reservations.length})</div><div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>Code</th><th>Student</th><th>Book</th><th>Status</th><th>Date</th></tr></thead><tbody>${report.reservations.map(r => `<tr><td><code>${esc(r.code)}</code></td><td>${esc(r.userId)}</td><td>${esc(r.title)}</td><td>${reservationBadge(r)}</td><td>${fmtDate(r.createdAt)}</td></tr>`).join('') || '<tr><td colspan="5" class="text-muted text-center">None</td></tr>'}</tbody></table></div></div>`;
+
+      const fineTable = `<div class="card mb-3"><div class="card-header">Fine payments (${report.finePayments.length})</div><div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>Student</th><th>Book</th><th>Paid</th><th>Date</th></tr></thead><tbody>${report.finePayments.map(l => `<tr><td>${esc(l.userId)}</td><td>${esc(l.title)}</td><td>${money(l.paymentAmount)}</td><td>${fmtDate(l.finePaidAt)}</td></tr>`).join('') || '<tr><td colspan="4" class="text-muted text-center">None</td></tr>'}</tbody></table></div></div>`;
+
+      const overdueTable = `<div class="card mb-3"><div class="card-header">Currently overdue (${report.overdue.length})</div><div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>Student</th><th>Book</th><th>Due</th><th>Days</th><th>Fine</th></tr></thead><tbody>${report.overdue.map(l => `<tr><td>${esc(l.userId)}</td><td>${esc(l.title)}</td><td>${fmtDate(l.dueDate)}</td><td>${l.daysOverdue}</td><td class="text-danger">${money(l.currentFine)}</td></tr>`).join('') || '<tr><td colspan="5" class="text-muted text-center">None</td></tr>'}</tbody></table></div></div>`;
+
+      let extra = '';
+      if (type === 'monthly' && report.daily) {
+        const max = Math.max(1, ...report.daily.map(d => Math.max(d.borrowed, d.returned, d.reservations)));
+        const chart = report.daily.map(d => `<div class="chart-row"><div class="chart-label">${esc(d.label)}</div><div class="chart-track"><div class="chart-bar" style="width:${Math.max(2, (d.borrowed / max) * 100)}%"></div></div><div class="chart-value">${d.borrowed}</div></div>`).join('');
+        const topBooks = (report.topBooks || []).map(b => `<tr><td>${esc(b.title)}</td><td>${b.count}</td></tr>`).join('') || '<tr><td colspan="2" class="text-muted text-center">None</td></tr>';
+        extra = `<div class="row g-3 mb-3">
+          <div class="col-lg-7"><div class="card h-100"><div class="card-header">Borrowing per day</div><div class="card-body" style="max-height:360px;overflow:auto">${chart || '<p class="text-muted mb-0">No data.</p>'}</div></div></div>
+          <div class="col-lg-5"><div class="card h-100"><div class="card-header">Top books</div><div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>Title</th><th>Borrowed</th></tr></thead><tbody>${topBooks}</tbody></table></div></div></div>
+        </div>`;
+      }
+
+      return `<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+          <div><h4 class="mb-0">${type === 'daily' ? '📅 Daily Report' : '🗓️ Monthly Report'}</h4>
+          <div class="text-muted small">${esc(report.label)}${report.query ? ` · filtered by “${esc(report.query)}”` : ''} · generated ${fmtDateTime(new Date())}</div></div>
+          <span class="badge bg-primary">${type === 'daily' ? 'Daily' : 'Monthly'}</span>
+        </div>
+        ${summary}
+        <div class="row g-3 mb-3">
+          <div class="col-lg-5"><div class="card h-100"><div class="card-header">Borrowed by category</div><div class="card-body">${category}</div></div></div>
+          <div class="col-lg-7"><div class="card h-100"><div class="card-header">Report notes</div><div class="card-body small text-muted">
+            <p class="mb-1">This ${type} report covers ${type === 'daily' ? 'a single day' : 'a calendar month'}.</p>
+            <p class="mb-1">Use the search bar to filter by student ID, book title, Book ID, or category.</p>
+            <p class="mb-0">Export the visible data to CSV with the CSV button.</p>
+          </div></div></div>
+        </div>
+        ${extra}
+        ${borrowTable}${returnTable}${reservationTable}${fineTable}${overdueTable}`;
+    }
+
+    function exportReportCSV(type) {
+      const report = state.reports[type];
+      if (!report) return toast('Generate the report first.', 'warning');
+      const rows = [['Section', 'Student', 'Book', 'Category', 'Status', 'Date', 'Fine / Amount']];
+      report.borrows.forEach(l => rows.push(['Borrowed', l.userId, l.title, l.category || '', 'BORROWED', fmtDate(l.borrowedAt), '']));
+      report.returns.forEach(l => rows.push(['Returned', l.userId, l.title, l.category || '', 'RETURNED', fmtDate(l.returnedAt), l.fine || 0]));
+      report.reservations.forEach(r => rows.push(['Reservation', r.userId, r.title, r.category || '', r.status, fmtDate(r.createdAt), '']));
+      report.finePayments.forEach(l => rows.push(['Fine payment', l.userId, l.title, l.category || '', 'PAID', fmtDate(l.finePaidAt), l.paymentAmount]));
+      report.overdue.forEach(l => rows.push(['Overdue', l.userId, l.title, l.category || '', 'OVERDUE', fmtDate(l.dueDate), l.currentFine]));
+      const label = type === 'daily' ? report.date : report.month;
+      downloadCSV(`libborrow-${type}-report-${label}.csv`, rows);
+    }
+
+    /* ---------- Announcements ---------- */
+    async function loadAnnouncements() {
+      try {
+        const result = await api('/announcements?all=1');
+        state.announcements = result.data;
+        document.getElementById('announcementsBody').innerHTML = result.data.map(a => `
+          <tr>
+            <td><strong>${esc(a.title)}</strong></td>
+            <td class="small text-muted">${esc(a.body)}</td>
+            <td>${fmtDate(a.date)}</td>
+            <td>${a.active === false ? '<span class="badge bg-secondary">Hidden</span>' : '<span class="badge bg-success">Visible</span>'}</td>
+            <td class="text-end sticky-actions">
+              <button class="btn btn-sm btn-outline-primary" onclick="openAnnouncementModal('${esc(a.id)}')">Edit</button>
+              <button class="btn btn-sm btn-outline-danger" onclick="deleteAnnouncement('${esc(a.id)}')">Delete</button>
+            </td>
+          </tr>`).join('') || '<tr><td colspan="5" class="empty-state">No announcements yet.</td></tr>';
+      } catch (err) {
+        toast(err.message, 'danger');
+      }
+    }
+
+    function openAnnouncementModal(id) {
+      const a = id ? state.announcements.find(x => x.id === id) : null;
+      setText('announcementModalTitle', a ? 'Edit announcement' : 'Post announcement');
+      document.getElementById('announcementId').value = a ? a.id : '';
+      document.getElementById('announcementTitle').value = a ? a.title : '';
+      document.getElementById('announcementBody').value = a ? a.body : '';
+      document.getElementById('announcementActive').checked = a ? a.active !== false : true;
+      announcementModal.show();
+    }
+
+    async function saveAnnouncement() {
+      const id = document.getElementById('announcementId').value;
+      const title = document.getElementById('announcementTitle').value.trim();
+      const body = document.getElementById('announcementBody').value.trim();
+      const active = document.getElementById('announcementActive').checked;
+      if (!title || !body) return toast('Title and message are required.', 'warning');
+      try {
+        if (id) await api(`/announcements/${id}`, { method: 'PUT', body: { title, body, active } });
+        else await api('/announcements', { method: 'POST', body: { title, body, active } });
+        announcementModal.hide();
+        toast('Announcement saved.');
+        await loadAnnouncements();
+      } catch (err) {
+        toast(err.message, 'danger');
+      }
+    }
+
+    async function deleteAnnouncement(id) {
+      if (!confirm('Delete this announcement?')) return;
+      try {
+        await api(`/announcements/${id}`, { method: 'DELETE' });
+        toast('Announcement deleted.');
+        await loadAnnouncements();
+      } catch (err) {
+        toast(err.message, 'danger');
+      }
+    }
+
+    /* ---------- Settings ---------- */
+    async function loadSettings() {
+      try {
+        const { data } = await api('/settings');
+        document.getElementById('setLibraryName').value = data.libraryName || '';
+        document.getElementById('setTagline').value = data.tagline || '';
+        document.getElementById('setFinePerDay').value = data.finePerDay ?? 5;
+        document.getElementById('setLoanDays').value = data.loanDays ?? 14;
+        document.getElementById('setMaxBooks').value = data.maxBooks ?? 10;
+        document.getElementById('setMaxReservations').value = data.maxReservations ?? 3;
+        document.getElementById('setHoldDays').value = data.reservationHoldDays ?? 3;
+        document.getElementById('setLibraryEmail').value = data.libraryEmail || '';
+        document.getElementById('setEmailNotifications').checked = data.emailNotifications !== false;
+        document.getElementById('setContact').value = data.contact || '';
+        document.getElementById('setAddress').value = data.address || '';
+        document.getElementById('setHours').value = data.hours || '';
+        document.getElementById('setRules').value = (data.rules || []).join('\n');
+      } catch (err) {
+        toast(err.message, 'danger');
+      }
+    }
+
+    async function saveSettings(e) {
+      e.preventDefault();
+      const body = {
+        libraryName: document.getElementById('setLibraryName').value.trim(),
+        tagline: document.getElementById('setTagline').value.trim(),
+        finePerDay: Number(document.getElementById('setFinePerDay').value),
+        loanDays: Number(document.getElementById('setLoanDays').value),
+        maxBooks: Number(document.getElementById('setMaxBooks').value),
+        maxReservations: Number(document.getElementById('setMaxReservations').value),
+        reservationHoldDays: Number(document.getElementById('setHoldDays').value),
+        libraryEmail: document.getElementById('setLibraryEmail').value.trim(),
+        emailNotifications: document.getElementById('setEmailNotifications').checked,
+        contact: document.getElementById('setContact').value.trim(),
+        address: document.getElementById('setAddress').value.trim(),
+        hours: document.getElementById('setHours').value,
+        rules: document.getElementById('setRules').value.split('\n').map(s => s.trim()).filter(Boolean)
+      };
+      try {
+        await api('/settings', { method: 'PUT', body });
+        toast('Settings saved.');
+        await Promise.all([loadSettings(), loadStats()]);
+      } catch (err) {
+        toast(err.message, 'danger');
+      }
+    }
+
+    /* ---------- Emails ---------- */
+    async function loadEmails() {
+      try {
+        const result = await api('/emails?limit=100');
+        document.getElementById('emailsBody').innerHTML = result.data.map(m => `
+          <tr>
+            <td class="text-nowrap">${fmtDateTime(m.sentAt || m.createdAt)}</td>
+            <td>${esc(m.to)}</td>
+            <td>${esc(m.subject)}<div class="small text-muted">${esc((m.text || '').slice(0, 100))}${(m.text || '').length > 100 ? '…' : ''}</div></td>
+            <td><span class="badge ${m.transport === 'smtp' ? 'bg-success' : 'bg-secondary'}">${esc(m.transport)}</span></td>
+            <td><span class="badge ${m.status === 'sent' ? 'bg-success' : m.status === 'failed' ? 'bg-danger' : 'bg-warning text-dark'}">${esc(m.status)}</span></td>
+          </tr>`).join('') || '<tr><td colspan="5" class="empty-state">No emails yet. Run the notification scan or send a test email.</td></tr>';
+      } catch (err) {
+        toast(err.message, 'danger');
+      }
+    }
+
+    async function sendTestEmail() {
+      const to = document.getElementById('testEmailTo').value.trim();
+      if (!to) return toast('Enter a recipient email.', 'warning');
+      try {
+        const result = await api('/emails/test', { method: 'POST', body: { to } });
+        toast(result.message);
+        await loadEmails();
+      } catch (err) {
+        toast(err.message, 'danger');
+      }
+    }
+
+    async function runScan() {
+      try {
+        const result = await api('/notifications/scan', { method: 'POST' });
+        toast(result.message);
+        await Promise.all([loadStats(), loadEmails()]);
+      } catch (err) {
+        toast(err.message, 'danger');
+      }
+    }
+
+    if (requireLogin(['admin'])) {
+      document.getElementById('navHost').innerHTML = adminNavbar('admin');
+      initAdmin();
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LibBorrow — My Loans & Reservations</title>
+  <link href="vendor/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="navHost"></div>
+
+  <div class="container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+      <div>
+        <h2 class="mb-1">📖 My Loans & Reservations</h2>
+        <p class="text-muted mb-0">Track due dates, fines, reservations, and email reminders.</p>
+      </div>
+      <a href="catalog.html" class="btn btn-primary">+ Reserve a book</a>
+    </div>
+
+    <div class="row g-3 mb-4">
+      <div class="col-6 col-lg-3">
+        <div class="card stat-card p-3">
+          <div class="stat-label">Active Loans</div>
+          <div class="stat-value text-primary" id="sumActive">0</div>
+        </div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="card stat-card border-warning p-3">
+          <div class="stat-label">Overdue</div>
+          <div class="stat-value text-warning" id="sumOverdue">0</div>
+        </div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="card stat-card border-info p-3">
+          <div class="stat-label">Reservations</div>
+          <div class="stat-value text-info" id="sumReservations">0</div>
+        </div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="card stat-card border-danger p-3">
+          <div class="stat-label">Outstanding Fines</div>
+          <div class="stat-value text-danger" id="sumFines">₱0.00</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="alert alert-info small" id="finePolicy">Fine policy: ₱5.00 per day for overdue books.</div>
+
+    <ul class="nav nav-tabs mb-3" role="tablist">
+      <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#activeTab" type="button">Active Loans</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#reservationsTab" type="button">Reservations</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#historyTab" type="button">History & Fines</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#notificationsTab" type="button">Notifications</button></li>
+    </ul>
+
+    <div class="tab-content">
+      <div class="tab-pane fade show active" id="activeTab">
+        <div class="card">
+          <div class="card-header">Currently borrowed books</div>
+          <div class="table-responsive">
+            <table class="table mb-0">
+              <thead>
+                <tr><th>Title</th><th>Borrowed</th><th>Due Date</th><th>Status</th><th>Current Fine</th><th>Action</th></tr>
+              </thead>
+              <tbody id="activeLoansTable">
+                <tr><td colspan="6" class="text-center text-muted py-4">Loading…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <p class="text-muted small mt-2">Returns are processed by library staff at the Circulation Desk. Bring the book and your student ID.</p>
+      </div>
+
+      <div class="tab-pane fade" id="reservationsTab">
+        <div class="card">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <span>Reservation tracking</span>
+            <a href="catalog.html" class="btn btn-sm btn-outline-primary">Reserve another</a>
+          </div>
+          <div class="table-responsive">
+            <table class="table mb-0">
+              <thead>
+                <tr><th>Code</th><th>Book</th><th>Mode</th><th>Reserved</th><th>Status</th><th>Queue</th><th class="text-end">Action</th></tr>
+              </thead>
+              <tbody id="reservationsTable">
+                <tr><td colspan="7" class="text-center text-muted py-4">Loading…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="tab-pane fade" id="historyTab">
+        <div class="card">
+          <div class="card-header">Returned books & fines</div>
+          <div class="table-responsive">
+            <table class="table mb-0">
+              <thead>
+                <tr><th>Title</th><th>Borrowed</th><th>Returned</th><th>Days Overdue</th><th>Fine</th><th>Paid</th><th>Balance</th></tr>
+              </thead>
+              <tbody id="historyTable">
+                <tr><td colspan="7" class="text-center text-muted py-4">Loading…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="tab-pane fade" id="notificationsTab">
+        <div class="card">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <span>Notification inbox</span>
+            <button class="btn btn-sm btn-outline-secondary" type="button" onclick="markAllRead()">Mark all read</button>
+          </div>
+          <div class="card-body" id="notificationsList">
+            <p class="text-muted mb-0">Loading…</p>
+          </div>
+        </div>
+        <p class="text-muted small mt-2">Due-date reminders, overdue notices, reservation updates, and fine receipts are also sent to your registered email address.</p>
+      </div>
+    </div>
+  </div>
+
+  <script src="vendor/bootstrap.bundle.min.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    let pageData = null;
+
+    async function initPage() {
+      try {
+        const settingsRes = await api('/settings');
+        setText('finePolicy', `Fine policy: ${money(settingsRes.data.finePerDay)} per day for overdue books · Loan period: ${settingsRes.data.loanDays || 14} days · Reservations held ${settingsRes.data.reservationHoldDays || 3} day(s).`);
+      } catch (err) { /* non-critical */ }
+      await loadAll();
+      loadNotificationBadge();
+      if (window.location.hash === '#notifications') {
+        const tab = new bootstrap.Tab(document.querySelector('[data-bs-target="#notificationsTab"]'));
+        tab.show();
+      }
+      if (window.location.hash === '#reservations') {
+        const tab = new bootstrap.Tab(document.querySelector('[data-bs-target="#reservationsTab"]'));
+        tab.show();
+      }
+    }
+
+    async function loadAll() {
+      try {
+        const result = await api(`/loans/user/${encodeURIComponent(Store.userId)}`);
+        pageData = result.data;
+        renderSummary(pageData);
+        renderActive(pageData.active);
+        renderReservations(pageData.reservations);
+        renderHistory(pageData.returned);
+        renderNotifications(pageData.notifications);
+      } catch (err) {
+        toast(err.message, 'danger');
+      }
+    }
+
+    function renderSummary(data) {
+      setText('sumActive', data.summary.activeCount);
+      setText('sumOverdue', data.summary.overdueCount);
+      setText('sumReservations', data.summary.reservationCount);
+      setText('sumFines', money(data.summary.outstandingFines));
+    }
+
+    function renderActive(active) {
+      const tbody = document.getElementById('activeLoansTable');
+      if (!active.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="empty-state"><span class="empty-icon">📚</span>No active loans right now.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = active.map(loan => `
+        <tr>
+          <td><strong>${esc(loan.title)}</strong><div class="small text-muted">${esc(loan.category || '')}</div></td>
+          <td>${fmtDate(loan.borrowedAt)}</td>
+          <td>${fmtDate(loan.dueDate)}</td>
+          <td>${loanBadge(loan)}</td>
+          <td class="${loan.currentFine > 0 ? 'text-danger fw-semibold' : ''}">${money(loan.currentFine)}</td>
+          <td><span class="badge bg-light text-dark border">Return at desk</span></td>
+        </tr>`).join('');
+    }
+
+    function renderReservations(reservations) {
+      const tbody = document.getElementById('reservationsTable');
+      if (!reservations.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="empty-state"><span class="empty-icon">📌</span>No reservations yet. <a href="catalog.html">Browse the catalog</a> to reserve a book.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = reservations.map(r => `
+        <tr>
+          <td><code>${esc(r.code)}</code></td>
+          <td><strong>${esc(r.title)}</strong><div class="small text-muted">${esc(r.author || '')}</div></td>
+          <td><span class="badge bg-light text-dark border">${r.mode === 'local' ? 'On-site' : 'Online'}</span></td>
+          <td>${fmtDate(r.createdAt)}</td>
+          <td>${reservationBadge(r)}${r.status === 'READY' ? '<div class="small text-muted">Claim at the desk</div>' : ''}</td>
+          <td>${r.queuePosition ? '#' + r.queuePosition : '—'}</td>
+          <td class="text-end">
+            ${['PENDING', 'READY'].includes(r.status)
+              ? `<button class="btn btn-sm btn-outline-danger" onclick="cancelReservation('${esc(r.id)}')">Cancel</button>`
+              : '<span class="text-muted small">—</span>'}
+          </td>
+        </tr>`).join('');
+    }
+
+    function renderHistory(returned) {
+      const tbody = document.getElementById('historyTable');
+      if (!returned.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="empty-state"><span class="empty-icon">🗂️</span>No returned books yet.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = returned.map(loan => {
+        const paid = Number(loan.finePaid) || 0;
+        const balance = Math.max(0, (Number(loan.fine) || 0) - paid);
+        return `<tr>
+          <td>${esc(loan.title)}</td>
+          <td>${fmtDate(loan.borrowedAt)}</td>
+          <td>${fmtDate(loan.returnedAt)}</td>
+          <td>${loan.daysOverdue || 0}</td>
+          <td>${money(loan.fine)}</td>
+          <td>${money(paid)}</td>
+          <td class="${balance > 0 ? 'text-danger fw-semibold' : 'text-success'}">${money(balance)}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    function renderNotifications(list) {
+      const host = document.getElementById('notificationsList');
+      if (!list.length) {
+        host.innerHTML = '<p class="text-muted mb-0">No notifications yet.</p>';
+        return;
+      }
+      host.innerHTML = list.map(notificationItem).join('');
+    }
+
+    async function cancelReservation(id) {
+      if (!confirm('Cancel this reservation?')) return;
+      try {
+        const result = await api(`/reservations/${id}`, { method: 'DELETE' });
+        toast(result.message);
+        await loadAll();
+        loadNotificationBadge();
+      } catch (err) {
+        toast(err.message, 'danger');
+      }
+    }
+
+    async function markAllRead() {
+      try {
+        const result = await api('/notifications/read-all', { method: 'PUT', body: { userId: Store.userId } });
+        toast(result.message);
+        await loadAll();
+        loadNotificationBadge();
+      } catch (err) {
+        toast(err.message, 'danger');
+      }
+    }
+
+    async function refreshNotifications() {
+      await loadAll();
+      loadNotificationBadge();
+    }
+
+    if (requireLogin(['student'])) {
+      document.getElementById('navHost').innerHTML = libraryNavbar('myloans');
+      initPage();
+    }
+  </script>
+</body>
+</html>
